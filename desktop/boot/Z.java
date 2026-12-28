@@ -24,7 +24,27 @@ public class Z extends ClassLoader {
         return b != null ? new ByteArrayInputStream(b) : super.getResourceAsStream(n);
     }
 
+    /** JVM flags that cut tsubu's memory by about a third (Swing needs little heap or JIT) */
+    static final String[] LEAN = {"-XX:+UseSerialGC", "-Xmx48m", "-Xss512k", "-XX:TieredStopAtLevel=1", "-XX:CICompilerCount=1", "-XX:ReservedCodeCacheSize=16m", "-XX:MaxMetaspaceSize=48m"};
+
     public static void main(String[] a) throws Exception {
+        // started with plain "java -jar": start again with the lean flags, then step aside (java -Dtsubu.lean=0 -jar ... skips this)
+        if (System.getProperty("tsubu.lean") == null) {
+            try {
+                String jv = ProcessHandle.current().info().command().orElse(null);
+                File jar = new File(Z.class.getProtectionDomain().getCodeSource().getLocation().toURI());
+                if (jv != null && jar.isFile()) {
+                    java.util.ArrayList<String> c = new java.util.ArrayList<>();
+                    c.add(jv);
+                    java.util.Collections.addAll(c, LEAN);
+                    c.add("-Dtsubu.lean=1");
+                    c.add("-jar"); c.add(jar.getPath());
+                    java.util.Collections.addAll(c, a);
+                    new ProcessBuilder(c).inheritIO().start();
+                    return;
+                }
+            } catch (Exception e) { }
+        }
         new Z().loadClass("t.d.Main").getMethod("main", String[].class).invoke(null, (Object) a);
     }
 }
