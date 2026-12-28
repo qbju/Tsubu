@@ -1,5 +1,7 @@
 package t.s;
 
+import static t.c.Util.*;
+
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.Intent;
@@ -126,9 +128,9 @@ abstract class U extends R {
             new AlertDialog.Builder(U.this).setTitle(base).setView(l).setPositiveButton("Upload", new android.content.DialogInterface.OnClickListener() {
                 public void onClick(android.content.DialogInterface d, int w) {
                     try {
-                        tdata = tx.getText().toString().getBytes("UTF-8");
+                        net.tdata = tx.getText().toString().getBytes("UTF-8");
                         String t = tk.getText().toString().trim();
-                        go(base + ";mime=text/plain;size=" + tdata.length + (t.length() > 0 ? ";token=" + enc(t) : ""));
+                        go(base + ";mime=text/plain;size=" + net.tdata.length + (t.length() > 0 ? ";token=" + enc(t) : ""));
                     } catch (Exception e) { }
                 }
             }).setNegativeButton("Cancel", null).show();
@@ -344,7 +346,7 @@ abstract class U extends R {
             public void onDismiss(android.content.DialogInterface d) {
                 String h = hp.getText().toString().trim();
                 ed.putBoolean("gs", gs.isChecked()).putString("home", h.length() > 0 ? h : "about:home").commit();
-                SC.clear();
+                t.c.Net.SC.clear();
                 recreate();
             }
         });
@@ -425,7 +427,7 @@ abstract class U extends R {
                 public void onClick(android.content.DialogInterface d, int w) {
                     StringBuilder b = new StringBuilder();
                     for (EditText e : fs) b.append(e.getText().toString().replace("\n", " ")).append("\r\n");
-                    gask = b.toString();
+                    net.gask = b.toString();
                     go(u);
                 }
             }).setNegativeButton("Cancel", null).show();

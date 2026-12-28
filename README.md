@@ -9,9 +9,11 @@ Site and download: https://tsubu.surge.sh
 
 ## Layout
 
-- `app/` tsubu itself in plain Java, no AndroidX, no Gradle. One Activity split into layers, each building on the one before:
+- `core/` shared by both apps, pure Java: `t/c/Net.java` (every protocol on the wire, TOFU, Gemstyle lookup; the app answers its prompts) and `t/c/Util.java` (URLs, Gemstyle parsing).
+- `desktop/` tsubu for Linux, Windows and macOS: core + a small Swing window, built into `tsubu.jar` (`./desktop/build.sh`, run with `java -jar`).
+- `app/` tsubu for Android in plain Java, no AndroidX, no Gradle. One Activity split into layers, each building on the one before:
   - `B.java` shared state, prefs, small helpers, TOFU trust manager
-  - `N.java` networking: Gemini, Gopher(+), Spartan, Nex, Finger, Guppy, Misfin, Titan, Gemstyle fetch
+  - `N.java` hooks core's `Net` up to Android (dialogs, prefs, AndroidKeyStore client certs, about: pages)
   - `R.java` rendering: gemtext, gopher menus, nex dirs, ANSI, Gemstyle, images
   - `U.java` dialogs and menus: settings, find, identities, input, upload, save
   - `M.java` the Activity: lifecycle, tabs, navigation
@@ -35,7 +37,7 @@ KS=... KSP=... ./mini/build.sh                                # mini/out/tsubu-m
 
 ## CI
 
-`.github/workflows/build.yml` builds both APKs on every push to `main` and publishes `site/` to tsubu.surge.sh.
+`.github/workflows/build.yml` builds both APKs and the desktop jar on every push to `main` and publishes `site/` to tsubu.surge.sh.
 Repository secrets: `KEYSTORE_B64`, `KEYSTORE_PASS`, `SURGE_LOGIN`, `SURGE_TOKEN`.
 Without `KEYSTORE_B64` it still builds (with a throwaway key) but does not publish.
 

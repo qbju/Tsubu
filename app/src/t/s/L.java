@@ -1,5 +1,7 @@
 package t.s;
 
+import static t.c.Util.*;
+
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.Intent;
@@ -57,7 +59,7 @@ class L extends ClickableSpan {
     boolean shown;
     public void onClick(View v) {
         if (prompt != null) m.ask(prompt, url, false, true);
-        else if (B.isImg(url) && (url.startsWith("gemini:") || url.startsWith("spartan:")) || B.gimg(url)) { if (!shown) { shown = true; m.img(this); } }
+        else if (isImg(url) && (url.startsWith("gemini:") || url.startsWith("spartan:")) || gimg(url)) { if (!shown) { shown = true; m.img(this); } }
         else m.go(url);
     }
     public void updateDrawState(android.text.TextPaint p) { p.setColor(c != 0 ? c : m.ac); }
