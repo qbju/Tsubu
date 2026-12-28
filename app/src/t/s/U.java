@@ -63,7 +63,7 @@ abstract class U extends R {
         new AlertDialog.Builder(this).setItems(it, new android.content.DialogInterface.OnClickListener() {
             public void onClick(android.content.DialogInterface d, int w) {
                 switch (w - 1) {
-                    case -1: cur.nav = true; cur.pc.remove(u); load(cur, u, 0); break;
+                    case -1: cur.nav = true; cur.pc.remove(u); go(u); break;
                     case 0: newTab("about:bookmarks"); break;
                     case 1: newTab("about:history"); break;
                     case 2: if (sb) del("sub", u); else put("sub", u, ti, 9999); break;
