@@ -97,6 +97,23 @@ public class M extends U implements TextView.OnEditorActionListener, View.OnAppl
         LinearLayout row = new LinearLayout(this);
         row.setGravity(android.view.Gravity.CENTER_VERTICAL);
         bk = nb("‹", row);
+        // long-press back: this tab's history, newest first; tapping one jumps there from memory
+        bk.setOnLongClickListener(new View.OnLongClickListener() { public boolean onLongClick(View v) {
+            final ArrayList<String> h = cur.hist;
+            final int n = h.size() - 1;
+            if (n < 1) return true;
+            String[] it = new String[n];
+            for (int i = 0; i < n; i++) { String u = h.get(n - 1 - i); Object[] c = cur.pc.get(u); it[i] = c != null && c[3] != null ? c[3] + "\n" + u : u; }
+            new AlertDialog.Builder(M.this).setItems(it, new android.content.DialogInterface.OnClickListener() {
+                public void onClick(android.content.DialogInterface d, int w) {
+                    keep(cur);
+                    for (int i = 0; i <= w; i++) cur.fwd.add(h.remove(h.size() - 1));
+                    String u = h.get(h.size() - 1);
+                    if (!cached(cur, u)) { h.remove(h.size() - 1); cur.nav = true; go(u); }
+                }
+            }).show();
+            return true;
+        } });
         fw = nb("›", row);
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, -2, 1);
         lp.setMargins(4 * dp, 0, 4 * dp, 0);
