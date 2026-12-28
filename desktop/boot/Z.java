@@ -25,7 +25,7 @@ public class Z extends ClassLoader {
     }
 
     /** JVM flags that cut tsubu's memory by about a third (Swing needs little heap or JIT) */
-    static final String[] LEAN = {"-XX:+UseSerialGC", "-Xmx48m", "-Xss512k", "-XX:TieredStopAtLevel=1", "-XX:CICompilerCount=1", "-XX:ReservedCodeCacheSize=16m", "-XX:MaxMetaspaceSize=48m"};
+    static final String[] LEAN = {"-XX:+UseSerialGC", "-Xms8m", "-Xmx48m", "-XX:MinHeapFreeRatio=10", "-XX:MaxHeapFreeRatio=20", "-Xss512k", "-XX:TieredStopAtLevel=1", "-XX:CICompilerCount=1", "-XX:ReservedCodeCacheSize=16m", "-XX:MaxMetaspaceSize=48m"};
 
     public static void main(String[] a) throws Exception {
         // started with plain "java -jar": start again with the lean flags, then step aside (java -Dtsubu.lean=0 -jar ... skips this)
