@@ -2,8 +2,7 @@ name: desktop-lite
 # tsubu desktop-lite for Linux, Windows and macOS: libtsubu (native-image) + FLTK window. Builds artifacts only.
 on:
   push:
-    branches: [main]
-    paths: ['lite/**', 'core/**', 'desktop/src/t/d/Ids.java', 'app/assets/**', '.github/workflows/lite.yml']
+    branches: [lite]
   workflow_dispatch:
 jobs:
   lite:
