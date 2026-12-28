@@ -13,6 +13,7 @@
 #include <FL/fl_draw.H>
 #include <string>
 #include <vector>
+#include <map>
 #include <thread>
 #include <sstream>
 #include <cstring>
@@ -118,6 +119,8 @@ static Fl_Text_Buffer *txt, *sty;
 static std::vector<std::string> back_, fwd_;
 static std::string cur, title_;
 static int gen = 0;
+// pages already seen come back from memory: back and forward never re-send a request
+static std::map<std::string, std::string> pagecache;
 
 static void layout() {
     int W = win->w(), H = win->h(), th = 58;
@@ -140,7 +143,7 @@ static void upd() {
 }
 
 // lay records out into the text buffer, with one style letter per byte
-static void render(const std::string &r) {
+static void render(const std::string &r, bool keep = true) {
     std::string t, s;
     view->links.clear();
     Fl_Color bg = BG, fg = FG, lk = AC, h1 = AC;
@@ -179,6 +182,7 @@ static void render(const std::string &r) {
         // Fl_Text_Display gives every line the tallest style's height, so headings stay close to the body size
         {fg, SANS, FS}, {h1, SANSB, FS + 5}, {fg, SANSB, FS + 2}, {fg, SANSB, FS},
         {lk, SANS, FS}, {fg, SANSI, FS}, {fg, MONO, FS - 3}, {DIM, SANS, FS}, {fg, SANS, FS}};
+    if (keep && cur.size()) pagecache[cur] = r;
     memcpy(view->st, e, sizeof e);
     view->highlight_data(sty, view->st, 9, 'A', nullptr, nullptr);
     txt->text(t.c_str()); sty->text(s.c_str());
@@ -210,9 +214,9 @@ static void go(const std::string &u0, bool push) {
     pendingUrl = u;
     Fl::add_timeout(5.0, [](void *v) {
         if ((intptr_t)v != gen) return;
-        ++gen;
+        // no ++gen: an answer that turns up later still replaces this page
         load->color(BAR); load->redraw();
-        render(call("timedout\t" + pendingUrl));
+        render(call("timedout\t" + pendingUrl), false);
     }, (void *)(intptr_t)g);
 }
 
@@ -326,9 +330,9 @@ int main(int argc, char **argv) {
     win->color(BG);
     top = new Fl_Group(0, 0, 940, 58); top->box(FL_FLAT_BOX); top->color(BAR);
     bk = new Glyph(8, 10, 38, 38, "\xe2\x80\xb9");
-    bk->callback([](Fl_Widget *, void *) { if (!back_.empty()) { fwd_.push_back(cur); std::string u = back_.back(); back_.pop_back(); go(u, false); } });
+    bk->callback([](Fl_Widget *, void *) { if (!back_.empty()) { fwd_.push_back(cur); std::string u = back_.back(); back_.pop_back(); auto c = pagecache.find(u); if (c != pagecache.end()) { ++gen; load->color(BAR); render(c->second); } else go(u, false); } });
     fw = new Glyph(46, 10, 38, 38, "\xe2\x80\xba");
-    fw->callback([](Fl_Widget *, void *) { if (!fwd_.empty()) { back_.push_back(cur); std::string u = fwd_.back(); fwd_.pop_back(); go(u, false); } });
+    fw->callback([](Fl_Widget *, void *) { if (!fwd_.empty()) { back_.push_back(cur); std::string u = fwd_.back(); fwd_.pop_back(); auto c = pagecache.find(u); if (c != pagecache.end()) { ++gen; load->color(BAR); render(c->second); } else go(u, false); } });
     bar = new Addr(92, 12, 760, 34);
     bar->box(FL_FLAT_BOX); bar->color(CHIP); bar->textcolor(FG); bar->cursor_color(AC); bar->textfont(SANS); bar->textsize(15);
     bar->when(FL_WHEN_ENTER_KEY_ALWAYS);
