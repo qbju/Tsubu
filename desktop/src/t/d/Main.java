@@ -14,9 +14,8 @@ public class Main extends Net<String> {
     static final File DIR = new File(System.getProperty("user.home"), ".tsubu");
     final Properties pins = new Properties();
     final JFrame f = new JFrame("tsubu");
-    final JTextField bar = new JTextField();
+    final W.Field bar = new W.Field();
     final JEditorPane view = new JEditorPane();
-    final JLabel status = new JLabel(" ");
     final ArrayList<String> back = new ArrayList<>(), fwd = new ArrayList<>();
     String cur;
     int gen;
@@ -27,33 +26,100 @@ public class Main extends Net<String> {
     }
 
     void open(String start) {
+        System.setProperty("awt.useSystemAAFontSettings", "on");
         DIR.mkdirs();
         try (InputStream in = new FileInputStream(new File(DIR, "pins"))) { pins.load(in); } catch (Exception e) { }
+        UIManager.put("PopupMenu.border", BorderFactory.createLineBorder(W.CHIP, 4));
+        UIManager.put("PopupMenu.background", W.CHIP);
+        UIManager.put("MenuItem.selectionBackground", new Color(0x2c3644));
+        UIManager.put("MenuItem.selectionForeground", W.AC);
         view.setEditable(false);
+        view.setBackground(W.BG);
         javax.swing.text.html.HTMLEditorKit kit = new javax.swing.text.html.HTMLEditorKit();
-        kit.getStyleSheet().addRule("body{font-family:sans-serif;font-size:14pt} pre{font-family:monospace;font-size:12pt} a{text-decoration:none} h1{font-size:22pt} h2{font-size:17pt} h3{font-size:15pt} p{margin-top:3px;margin-bottom:3px}");
+        kit.getStyleSheet().addRule("body{font-family:sans-serif;font-size:16pt} pre{font-family:monospace;font-size:13pt} a{text-decoration:none} h1{font-size:26pt;margin-bottom:6px} h2{font-size:19pt;margin-top:14px} h3{font-size:17pt} p{margin-top:4px;margin-bottom:4px}");
         view.setEditorKit(kit);
-        view.addHyperlinkListener(e -> { if (e.getEventType() == HyperlinkEvent.EventType.ACTIVATED) go(res(cur, e.getDescription())); });
-        bar.addActionListener(e -> go(fix(bar.getText().trim())));
-        JButton b = new JButton("\u2039"), n = new JButton("\u203a"), h = new JButton("\u2302");
-        b.addActionListener(e -> { if (!back.isEmpty()) { fwd.add(cur); load(back.remove(back.size() - 1)); } });
-        n.addActionListener(e -> { if (!fwd.isEmpty()) { back.add(cur); load(fwd.remove(fwd.size() - 1)); } });
-        h.addActionListener(e -> go("about:home"));
-        JPanel top = new JPanel(new BorderLayout(4, 0));
-        JPanel nav = new JPanel(new GridLayout(1, 3, 2, 0));
-        nav.add(b); nav.add(n); nav.add(h);
-        top.add(nav, BorderLayout.WEST);
-        top.add(bar, BorderLayout.CENTER);
-        top.setBorder(BorderFactory.createEmptyBorder(6, 6, 6, 6));
+        view.addHyperlinkListener(e -> {
+            if (e.getEventType() == HyperlinkEvent.EventType.ACTIVATED) go(res(cur, e.getDescription()));
+            else view.setCursor(Cursor.getPredefinedCursor(e.getEventType() == HyperlinkEvent.EventType.ENTERED ? Cursor.HAND_CURSOR : Cursor.TEXT_CURSOR));
+        });
+        bar.addActionListener(e -> { view.requestFocusInWindow(); go(fix(bar.getText().trim())); });
+        bk = new W.Btn("\u2039", () -> { if (!back.isEmpty()) { fwd.add(cur); load(back.remove(back.size() - 1)); } });
+        fw = new W.Btn("\u203a", () -> { if (!fwd.isEmpty()) { back.add(cur); load(fwd.remove(fwd.size() - 1)); } });
+        star = new W.Btn("\u2606", () -> { if (cur == null || cur.startsWith("about:")) return; if (bm.containsKey(cur)) bm.remove(cur); else bm.put(cur, f.getTitle().replace(" - tsubu", "")); saveList("bookmarks", bm); upd(); });
+        star.setFont(W.UI.deriveFont(20f));
+        final JPopupMenu menu = new JPopupMenu();
+        menu.add(W.item("Home", () -> go("about:home")));
+        menu.add(W.item("Bookmarks", () -> go("about:bookmarks")));
+        menu.add(W.item("History", () -> go("about:history")));
+        menu.add(W.item("Reload", () -> { if (cur != null) load(cur); }));
+        menu.add(W.item("Copy link", () -> Toolkit.getDefaultToolkit().getSystemClipboard().setContents(new java.awt.datatransfer.StringSelection(cur == null ? "" : cur), null)));
+        final W.Btn more = new W.Btn("\u22ef", null);
+        more.addMouseListener(new MouseAdapter() { public void mouseClicked(MouseEvent e) { menu.show(more, 0, more.getHeight()); } });
+        more.setFont(W.UI.deriveFont(20f));
+
+        JPanel row = new JPanel(new BorderLayout(6, 0));
+        row.setBackground(W.BAR);
+        JPanel l = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0)), r = new JPanel(new FlowLayout(FlowLayout.RIGHT, 0, 0));
+        l.setOpaque(false); r.setOpaque(false);
+        l.add(bk); l.add(fw); r.add(star); r.add(more);
+        row.add(l, BorderLayout.WEST); row.add(bar, BorderLayout.CENTER); row.add(r, BorderLayout.EAST);
+        row.setBorder(BorderFactory.createEmptyBorder(10, 10, 10, 10));
+        JPanel top = new JPanel(new BorderLayout());
+        top.add(row, BorderLayout.CENTER);
+        top.add(lb, BorderLayout.SOUTH);
+
+        final JScrollPane sc = new JScrollPane(view);
+        sc.setBorder(null);
+        sc.getViewport().setBackground(W.BG);
+        sc.getVerticalScrollBar().setUI(new W.Thin());
+        sc.getHorizontalScrollBar().setUI(new W.Thin());
+        sc.getVerticalScrollBar().setUnitIncrement(24);
+        sc.getVerticalScrollBar().setPreferredSize(new Dimension(12, 0));
+        // keep the text column readable: at most ~780 px wide, centred
+        sc.getViewport().addComponentListener(new ComponentAdapter() { public void componentResized(ComponentEvent e) {
+            int pad = Math.max(24, (sc.getViewport().getWidth() - 780) / 2);
+            view.setBorder(BorderFactory.createEmptyBorder(18, pad, 40, pad));
+        } });
+        f.getContentPane().setBackground(W.BG);
         f.add(top, BorderLayout.NORTH);
-        f.add(new JScrollPane(view), BorderLayout.CENTER);
-        status.setBorder(BorderFactory.createEmptyBorder(2, 8, 2, 8));
-        f.add(status, BorderLayout.SOUTH);
-        f.setSize(820, 900);
+        f.add(sc, BorderLayout.CENTER);
+        f.setSize(900, 940);
         f.setLocationRelativeTo(null);
         f.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
+        loadList("bookmarks", bm);
+        loadList("history", hi);
         f.setVisible(true);
         load(start);
+    }
+
+    W.Btn bk, fw, star;
+    final W.Load lb = new W.Load();
+    final LinkedHashMap<String, String> bm = new LinkedHashMap<>(), hi = new LinkedHashMap<>();
+
+    void upd() {
+        bk.live(!back.isEmpty());
+        fw.live(!fwd.isEmpty());
+        star.setText(cur != null && bm.containsKey(cur) ? "\u2605" : "\u2606");
+    }
+
+    void loadList(String n, Map<String, String> m) {
+        try (BufferedReader r = new BufferedReader(new InputStreamReader(new FileInputStream(new File(DIR, n)), "UTF-8"))) {
+            for (String l; (l = r.readLine()) != null; ) { int t = l.indexOf(' '); if (t > 0) m.put(l.substring(0, t), l.substring(t + 1)); }
+        } catch (Exception e) { }
+    }
+
+    void saveList(String n, Map<String, String> m) {
+        try (Writer w = new OutputStreamWriter(new FileOutputStream(new File(DIR, n)), "UTF-8")) {
+            for (Map.Entry<String, String> e : m.entrySet()) w.write(e.getKey() + " " + e.getValue().replace('\n', ' ') + "\n");
+        } catch (Exception e) { }
+    }
+
+    String lst(Map<String, String> m, boolean newest) {
+        ArrayList<String> k = new ArrayList<>(m.keySet());
+        if (newest) Collections.reverse(k);
+        StringBuilder s = new StringBuilder();
+        for (String u : k) s.append("=> ").append(u).append(' ').append(m.get(u)).append('\n');
+        return s.toString();
     }
 
     static String fix(String u) {
@@ -70,7 +136,7 @@ public class Main extends Net<String> {
     void load(final String u) {
         final int g = ++gen;
         bar.setText(u);
-        status.setText("Loading " + u);
+        lb.busy(true);
         new Thread(() -> {
             String[] fin = {u, null, null, null, null};
             String r;
@@ -78,13 +144,19 @@ public class Main extends Net<String> {
             final String page = r;
             SwingUtilities.invokeLater(() -> {
                 if (g != gen) return;
-                status.setText(" ");
-                if (page == null) return;
+                lb.busy(false);
+                if (page == null) { upd(); return; }
                 cur = fin[0];
                 bar.setText(cur);
                 f.setTitle((fin[1] != null ? fin[1] + " - " : "") + "tsubu");
                 view.setText(page);
+                Color c = W.BG;
+                try { c = Color.decode(pbg.length() == 4 ? "#" + pbg.charAt(1) + pbg.charAt(1) + pbg.charAt(2) + pbg.charAt(2) + pbg.charAt(3) + pbg.charAt(3) : pbg); } catch (Exception x) { }
+                view.setBackground(c);
+                view.getParent().setBackground(c);
                 view.setCaretPosition(0);
+                if (!cur.startsWith("about:")) { hi.remove(cur); hi.put(cur, fin[1] != null ? fin[1] : cur); while (hi.size() > 300) hi.remove(hi.keySet().iterator().next()); saveList("history", hi); }
+                upd();
             });
         }).start();
     }
@@ -92,10 +164,12 @@ public class Main extends Net<String> {
     // ---- turning text into HTML ----
     static String esc(String s) { return s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;"); }
 
+    volatile String pbg = "#141a22";
     String page(String inner, HashMap<String, String> gs) {
         String bg = "#141a22", fg = "#d9d2c0";
         if (gs != null) { if (gs.get("dark-back-color") != null) bg = gs.get("dark-back-color"); if (gs.get("dark-font-color") != null) fg = gs.get("dark-font-color"); }
-        return "<html><body bgcolor='" + esc(bg) + "' text='" + esc(fg) + "' style='margin:16px'>" + inner + "</body></html>";
+        pbg = bg;
+        return "<html><body bgcolor='" + esc(bg) + "' text='" + esc(fg) + "'>" + inner + "</body></html>";
     }
 
     /** link text in the accent colour, or the capsule's => colour */
@@ -190,9 +264,13 @@ public class Main extends Net<String> {
 
     protected String about(String u, String[] fin) {
         if (u.startsWith("about:forget?")) { pins.remove(u.substring(13)); save(); return text("Forgot certificate for " + u.substring(13)); }
+        if (u.equals("about:bookmarks")) { fin[1] = "Bookmarks"; return gem("# Bookmarks\n\n" + lst(bm, false), u, false, fin, null); }
+        if (u.equals("about:history")) { fin[1] = "History"; return gem("# History\n\n=> about:clearhistory Clear history\n\n" + lst(hi, true), u, false, fin, null); }
+        if (u.equals("about:clearhistory")) { hi.clear(); saveList("history", hi); return text("History cleared."); }
+        if (u.equals("about:feeds")) { fin[1] = "Feeds"; return gem("# Feeds\n\nFeed subscriptions are in the Android app for now.\n", u, false, fin, null); }
         fin[1] = "tsubu";
         HashMap<String, String> hs = pst(res0("home.gmi.style"));
-        return gem(res0("home.gmi"), u, false, fin, hs);
+        return gem(res0("home.gmi") + "\n## bookmarks\n" + lst(bm, false), u, false, fin, hs);
     }
 
     void ui(Runnable r) { SwingUtilities.invokeLater(r); }
@@ -202,20 +280,20 @@ public class Main extends Net<String> {
             String a;
             if (secret) { JPasswordField pf = new JPasswordField(); a = JOptionPane.showConfirmDialog(f, new Object[]{p, pf}, "Input", JOptionPane.OK_CANCEL_OPTION) == JOptionPane.OK_OPTION ? new String(pf.getPassword()) : null; }
             else a = JOptionPane.showInputDialog(f, p, "Input", JOptionPane.QUESTION_MESSAGE);
-            if (a == null) { status.setText(" "); return; }
+            if (a == null) { lb.busy(false); return; }
             int q = u.indexOf('?');
             String b = q < 0 ? u : u.substring(0, q);
             go(u.startsWith("gopher:") ? b + "%09" + enc(a) : b + "?" + enc(a));
         });
     }
 
-    protected void newId(String host, String u, String meta) { ui(() -> { status.setText(" "); JOptionPane.showMessageDialog(f, host + " asks for a client certificate:\n" + meta + "\n\nClient certificates are not in the desktop version yet."); }); }
-    protected void gform(String blk, String u) { ui(() -> { status.setText(" "); JOptionPane.showMessageDialog(f, "Gopher+ forms are not in the desktop version yet."); }); }
+    protected void newId(String host, String u, String meta) { ui(() -> { lb.busy(false); JOptionPane.showMessageDialog(f, host + " asks for a client certificate:\n" + meta + "\n\nClient certificates are not in the desktop version yet."); }); }
+    protected void gform(String blk, String u) { ui(() -> { lb.busy(false); JOptionPane.showMessageDialog(f, "Gopher+ forms are not in the desktop version yet."); }); }
 
     protected void titan(final String u) {
         ui(() -> {
             JTextArea t = new JTextArea(12, 50);
-            if (JOptionPane.showConfirmDialog(f, new JScrollPane(t), "Upload to " + u, JOptionPane.OK_CANCEL_OPTION) != JOptionPane.OK_OPTION) { status.setText(" "); return; }
+            if (JOptionPane.showConfirmDialog(f, new JScrollPane(t), "Upload to " + u, JOptionPane.OK_CANCEL_OPTION) != JOptionPane.OK_OPTION) { lb.busy(false); return; }
             try { tdata = t.getText().getBytes("UTF-8"); } catch (Exception e) { return; }
             int q = u.indexOf(';');
             go((q < 0 ? u : u.substring(0, q)) + ";mime=text/plain;size=" + tdata.length);
@@ -228,7 +306,7 @@ public class Main extends Net<String> {
         ui(() -> {
             JTextField to = new JTextField(u.substring(9));
             JTextArea t = new JTextArea(10, 50);
-            if (JOptionPane.showConfirmDialog(f, new Object[]{"To (user@host)", to, "Message", new JScrollPane(t)}, "Misfin mail", JOptionPane.OK_CANCEL_OPTION) != JOptionPane.OK_OPTION) { status.setText(" "); return; }
+            if (JOptionPane.showConfirmDialog(f, new Object[]{"To (user@host)", to, "Message", new JScrollPane(t)}, "Misfin mail", JOptionPane.OK_CANCEL_OPTION) != JOptionPane.OK_OPTION) { lb.busy(false); return; }
             mmsg = t.getText();
             go("misfin://" + to.getText().trim());
         });
@@ -237,7 +315,7 @@ public class Main extends Net<String> {
 
     protected void external(final String u) {
         ui(() -> {
-            status.setText(" ");
+            lb.busy(false);
             try { Desktop.getDesktop().browse(new java.net.URI(u)); } catch (Exception e) { JOptionPane.showMessageDialog(f, "Can't open " + u); }
         });
     }
