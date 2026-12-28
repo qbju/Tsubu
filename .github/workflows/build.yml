@@ -47,6 +47,9 @@ jobs:
       - name: Build tsubu-mini
         run: JAVA_HOME="$JAVA_HOME" ./mini/build.sh
 
+      - name: Build fat-tsubu
+        run: JAVA_HOME="$JAVA_HOME" ./fat/build.sh
+
       - name: Build desktop (jar)
         run: ./desktop/build.sh
 
@@ -56,6 +59,7 @@ jobs:
           cp app/out/tsubu.apk "site/tsubu-$V.apk"
           cp mini/out/tsubu-mini.apk site/tsubu-mini.apk
           cp desktop/out/tsubu.jar site/tsubu-desktop.jar
+          cp fat/out/fat-tsubu.apk site/fat-tsubu.apk
           KB=$(( ($(stat -c%s app/out/tsubu.apk) + 999) / 1000 ))
           MKB=$(( ($(stat -c%s mini/out/tsubu-mini.apk) + 999) / 1000 ))
           OLD=$(grep -oE '・[0-9]+ KB\)' site/index.html | head -1 | grep -oE '[0-9]+')
@@ -70,6 +74,7 @@ jobs:
             app/out/tsubu.apk
             mini/out/tsubu-mini.apk
             desktop/out/tsubu.jar
+            fat/out/fat-tsubu.apk
 
       - name: Publish to tsubu.surge.sh
         if: env.REAL_KEY == '1'
