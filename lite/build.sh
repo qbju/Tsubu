@@ -12,7 +12,7 @@ cp ../app/assets/home.gmi ../app/assets/home.gmi.style out/c/
 mkdir -p out/c/META-INF/native-image/tsubu
 echo '{"resources":[{"glob":"home.gmi"},{"glob":"home.gmi.style"}]}' > out/c/META-INF/native-image/tsubu/reachability-metadata.json
 NI="$GRAAL/bin/native-image"; [ $OS = win ] && NI="$NI.cmd"
-(cd out && "$NI" --shared -cp c -o libtsubu -O2 --gc=serial -R:MaxHeapSize=48m \
+(cd out && "$NI" --shared -cp c -o libtsubu -Os --gc=serial -R:MaxHeapSize=48m \
   -H:+UnlockExperimentalVMOptions -H:-ForeignAPISupport --no-fallback --silent)
 FC=${FLTK_DIR:+$FLTK_DIR/bin/}fltk-config
 case $OS in
