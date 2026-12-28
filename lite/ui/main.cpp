@@ -182,7 +182,7 @@ static void render(const std::string &r, bool keep = true) {
         // Fl_Text_Display gives every line the tallest style's height, so headings stay close to the body size
         {fg, SANS, FS}, {h1, SANSB, FS + 5}, {fg, SANSB, FS + 2}, {fg, SANSB, FS},
         {lk, SANS, FS}, {fg, SANSI, FS}, {fg, MONO, FS - 3}, {DIM, SANS, FS}, {fg, SANS, FS}};
-    if (keep && cur.size()) pagecache[cur] = r;
+    if (keep && r.rfind("U\t", 0) == 0) pagecache[cur] = r;
     memcpy(view->st, e, sizeof e);
     view->highlight_data(sty, view->st, 9, 'A', nullptr, nullptr);
     txt->text(t.c_str()); sty->text(s.c_str());
