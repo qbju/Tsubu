@@ -1,0 +1,5 @@
+-keep class t.d.Main { public static void main(java.lang.String[]); }
+-allowaccessmodification
+-repackageclasses ''
+-overloadaggressively
+-dontwarn **
