@@ -44,6 +44,12 @@ jobs:
       - name: Build tsubu
         run: JAVA_HOME="$JAVA_HOME" ./app/build.sh
 
+      - name: Variants from their branches (mini, fat)
+        run: |
+          git fetch -q --depth 1 origin mini:refs/remotes/origin/mini fat:refs/remotes/origin/fat
+          git checkout origin/mini -- mini
+          git checkout origin/fat -- fat
+
       - name: Build tsubu-mini
         run: JAVA_HOME="$JAVA_HOME" ./mini/build.sh
 
