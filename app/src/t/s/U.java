@@ -366,9 +366,12 @@ abstract class U extends R {
         }).setNegativeButton("Close", null).show();
     }
 
+    AlertDialog askDl;
+
     void ask(final String prompt, final String base, final boolean secret, final boolean spartan) {
         runOnUiThread(new Runnable() {
             public void run() {
+                final T at = cur;
                 final EditText e = new EditText(U.this);
                 e.setSingleLine();
                 e.setImeOptions(EditorInfo.IME_ACTION_GO);
@@ -377,6 +380,8 @@ abstract class U extends R {
                 final Runnable ok = new Runnable() {
                     public void run() {
                         dl[0].dismiss();
+                        // the prompt belongs to the tab that asked; answer there even if another tab is in front
+                        if (at != cur && tabs.contains(at)) show(at);
                         String q = enc(e.getText().toString());
                         int i = base.indexOf('?');
                         String b = i < 0 ? base : base.substring(0, i);
@@ -393,6 +398,7 @@ abstract class U extends R {
                         public void onClick(android.content.DialogInterface d, int w) { ok.run(); }
                     }).setNegativeButton("Cancel", null).create();
                 dl[0].getWindow().setSoftInputMode(5);
+                askDl = dl[0];
                 dl[0].show();
                 e.requestFocus();
             }

@@ -289,6 +289,7 @@ public class M extends U implements TextView.OnEditorActionListener, View.OnAppl
 
     @Override
     protected void onNewIntent(Intent it) {
+        if (askDl != null && askDl.isShowing()) askDl.dismiss();
         if (it.getData() != null) newTab(it.getData().toString());
     }
 
