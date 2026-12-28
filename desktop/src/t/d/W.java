@@ -9,7 +9,18 @@ import javax.swing.plaf.basic.BasicScrollBarUI;
 final class W {
     static final Color BG = new Color(0x141a22), BAR = new Color(0x10151c), CHIP = new Color(0x1f2733),
         FG = new Color(0xd9d2c0), DIM = new Color(0x7d8794), AC = new Color(0xf2c46b);
-    static final Font UI = new Font(Font.SANS_SERIF, Font.PLAIN, 14);
+    static Font UI = new Font(Font.SANS_SERIF, Font.PLAIN, 14);
+    static String SANS = "SansSerif", MONO = "Monospaced";
+
+    /** pick the nicest installed fonts: the OS's own UI face (with Japanese), then common ones */
+    static void pick() {
+        java.util.Set<String> have = new java.util.HashSet<>(java.util.Arrays.asList(GraphicsEnvironment.getLocalGraphicsEnvironment().getAvailableFontFamilyNames()));
+        for (String n : new String[]{"Hiragino Sans", "Yu Gothic UI", "Noto Sans CJK JP", "Noto Sans JP", "Inter", "Segoe UI", "Helvetica Neue", "Noto Sans", "Ubuntu", "Cantarell"})
+            if (have.contains(n)) { SANS = n; break; }
+        for (String n : new String[]{"JetBrains Mono", "SF Mono", "Cascadia Mono", "Menlo", "Noto Sans Mono CJK JP", "Noto Sans Mono", "Ubuntu Mono", "Consolas", "DejaVu Sans Mono"})
+            if (have.contains(n)) { MONO = n; break; }
+        UI = new Font(SANS, Font.PLAIN, 14);
+    }
 
     private W() { }
 
@@ -73,6 +84,38 @@ final class W {
             g.setColor(AC);
             g.fillRoundRect(0, 0, getWidth(), getHeight(), getHeight(), getHeight());
             super.paintComponent(g);
+        }
+    }
+
+    /** a tab chip: amber when it is the current tab, with a close mark */
+    static final class Tab extends JComponent {
+        final String s;
+        final boolean cur;
+        boolean hot;
+        Tab(String title, boolean c) {
+            s = title.length() > 22 ? title.substring(0, 21) + "\u2026" : title;
+            cur = c;
+            setFont(UI.deriveFont(c ? Font.BOLD : Font.PLAIN, 13f));
+            setToolTipText(title);
+            setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+            FontMetrics m = getFontMetrics(getFont());
+            setPreferredSize(new Dimension(m.stringWidth(s) + 44, 30));
+            addMouseListener(new MouseAdapter() {
+                public void mouseEntered(MouseEvent e) { hot = true; repaint(); }
+                public void mouseExited(MouseEvent e) { hot = false; repaint(); }
+            });
+        }
+        protected void paintComponent(Graphics g) {
+            aa(g);
+            int w = getWidth(), h = getHeight();
+            g.setColor(cur ? AC : hot ? new Color(0x2a3442) : CHIP);
+            g.fillRoundRect(0, 0, w, h, h, h);
+            g.setFont(getFont());
+            FontMetrics m = g.getFontMetrics();
+            g.setColor(cur ? BG : FG);
+            g.drawString(s, 14, (h + m.getAscent() - m.getDescent()) / 2);
+            g.setColor(cur ? new Color(0x5a4a20) : DIM);
+            g.drawString("\u00d7", w - 20, (h + m.getAscent() - m.getDescent()) / 2);
         }
     }
 

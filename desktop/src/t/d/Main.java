@@ -16,17 +16,27 @@ public class Main extends Net<String> {
     final JFrame f = new JFrame("tsubu");
     final W.Field bar = new W.Field();
     final JEditorPane view = new JEditorPane();
-    final ArrayList<String> back = new ArrayList<>(), fwd = new ArrayList<>();
+    /** one tab: its history and what it shows */
+    static final class Tab {
+        final ArrayList<String> back = new ArrayList<>(), fwd = new ArrayList<>();
+        String url, title = "New tab", html, bg;
+        int y, gen;
+        boolean busy;
+    }
+    final ArrayList<Tab> tabs = new ArrayList<>();
+    Tab t;
     String cur;
-    int gen;
+    final JPanel strip = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 0));
 
     public static void main(String[] a) {
+        System.setProperty("awt.useSystemAAFontSettings", "lcd");
+        System.setProperty("swing.aatext", "true");
+        W.pick();
         final String start = a.length > 0 ? a[0] : "about:home";
         SwingUtilities.invokeLater(new Runnable() { public void run() { new Main().open(start); } });
     }
 
     void open(String start) {
-        System.setProperty("awt.useSystemAAFontSettings", "on");
         DIR.mkdirs();
         try (InputStream in = new FileInputStream(new File(DIR, "pins"))) { pins.load(in); } catch (Exception e) { }
         UIManager.put("PopupMenu.border", BorderFactory.createLineBorder(W.CHIP, 4));
@@ -36,22 +46,24 @@ public class Main extends Net<String> {
         view.setEditable(false);
         view.setBackground(W.BG);
         javax.swing.text.html.HTMLEditorKit kit = new javax.swing.text.html.HTMLEditorKit();
-        kit.getStyleSheet().addRule("body{font-family:sans-serif;font-size:16pt} pre{font-family:monospace;font-size:13pt} a{text-decoration:none} h1{font-size:26pt;margin-bottom:6px} h2{font-size:19pt;margin-top:14px} h3{font-size:17pt} p{margin-top:4px;margin-bottom:4px}");
+        kit.getStyleSheet().addRule("body{font-family:'" + W.SANS + "';font-size:16pt} pre{font-family:'" + W.MONO + "';font-size:13pt} a{text-decoration:none} h1{font-size:26pt;margin-bottom:6px} h2{font-size:19pt;margin-top:14px} h3{font-size:17pt} p{margin-top:4px;margin-bottom:4px}");
         view.setEditorKit(kit);
         view.addHyperlinkListener(e -> {
-            if (e.getEventType() == HyperlinkEvent.EventType.ACTIVATED) go(res(cur, e.getDescription()));
+            if (e.getEventType() == HyperlinkEvent.EventType.ACTIVATED) { if ((e.getInputEvent() != null && (e.getInputEvent().getModifiersEx() & (InputEvent.CTRL_DOWN_MASK | InputEvent.META_DOWN_MASK)) != 0)) newTab(res(cur, e.getDescription())); else go(res(cur, e.getDescription())); }
             else view.setCursor(Cursor.getPredefinedCursor(e.getEventType() == HyperlinkEvent.EventType.ENTERED ? Cursor.HAND_CURSOR : Cursor.TEXT_CURSOR));
         });
         bar.addActionListener(e -> { view.requestFocusInWindow(); go(fix(bar.getText().trim())); });
-        bk = new W.Btn("\u2039", () -> { if (!back.isEmpty()) { fwd.add(cur); load(back.remove(back.size() - 1)); } });
-        fw = new W.Btn("\u203a", () -> { if (!fwd.isEmpty()) { back.add(cur); load(fwd.remove(fwd.size() - 1)); } });
-        star = new W.Btn("\u2606", () -> { if (cur == null || cur.startsWith("about:")) return; if (bm.containsKey(cur)) bm.remove(cur); else bm.put(cur, f.getTitle().replace(" - tsubu", "")); saveList("bookmarks", bm); upd(); });
+        bk = new W.Btn("\u2039", () -> { if (!t.back.isEmpty()) { t.fwd.add(cur); load(t, t.back.remove(t.back.size() - 1)); } });
+        fw = new W.Btn("\u203a", () -> { if (!t.fwd.isEmpty()) { t.back.add(cur); load(t, t.fwd.remove(t.fwd.size() - 1)); } });
+        star = new W.Btn("\u2606", () -> { if (cur == null || cur.startsWith("about:")) return; if (bm.containsKey(cur)) bm.remove(cur); else bm.put(cur, t.title); saveList("bookmarks", bm); upd(); });
         star.setFont(W.UI.deriveFont(20f));
         final JPopupMenu menu = new JPopupMenu();
         menu.add(W.item("Home", () -> go("about:home")));
         menu.add(W.item("Bookmarks", () -> go("about:bookmarks")));
         menu.add(W.item("History", () -> go("about:history")));
-        menu.add(W.item("Reload", () -> { if (cur != null) load(cur); }));
+        menu.add(W.item("New tab", () -> newTab("about:home")));
+        menu.add(W.item("Close tab", () -> close(t)));
+        menu.add(W.item("Reload", () -> { if (cur != null) load(t, cur); }));
         menu.add(W.item("Copy link", () -> Toolkit.getDefaultToolkit().getSystemClipboard().setContents(new java.awt.datatransfer.StringSelection(cur == null ? "" : cur), null)));
         final W.Btn more = new W.Btn("\u22ef", null);
         more.addMouseListener(new MouseAdapter() { public void mouseClicked(MouseEvent e) { menu.show(more, 0, more.getHeight()); } });
@@ -65,6 +77,9 @@ public class Main extends Net<String> {
         row.add(l, BorderLayout.WEST); row.add(bar, BorderLayout.CENTER); row.add(r, BorderLayout.EAST);
         row.setBorder(BorderFactory.createEmptyBorder(10, 10, 10, 10));
         JPanel top = new JPanel(new BorderLayout());
+        strip.setBackground(W.BAR);
+        strip.setBorder(BorderFactory.createEmptyBorder(10, 10, 0, 10));
+        top.add(strip, BorderLayout.NORTH);
         top.add(row, BorderLayout.CENTER);
         top.add(lb, BorderLayout.SOUTH);
 
@@ -88,8 +103,81 @@ public class Main extends Net<String> {
         f.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
         loadList("bookmarks", bm);
         loadList("history", hi);
+        // keyboard: Ctrl/Cmd+T new tab, +W close, +L address, +R reload, Alt+Left/Right back/forward
+        int mod = Toolkit.getDefaultToolkit().getMenuShortcutKeyMaskEx();
+        key(KeyStroke.getKeyStroke(KeyEvent.VK_T, mod), () -> { newTab("about:home"); bar.requestFocusInWindow(); });
+        key(KeyStroke.getKeyStroke(KeyEvent.VK_W, mod), () -> close(t));
+        key(KeyStroke.getKeyStroke(KeyEvent.VK_L, mod), () -> bar.requestFocusInWindow());
+        key(KeyStroke.getKeyStroke(KeyEvent.VK_R, mod), () -> { if (cur != null) load(t, cur); });
+        key(KeyStroke.getKeyStroke(KeyEvent.VK_LEFT, InputEvent.ALT_DOWN_MASK), () -> { if (!t.back.isEmpty()) { t.fwd.add(cur); load(t, t.back.remove(t.back.size() - 1)); } });
+        key(KeyStroke.getKeyStroke(KeyEvent.VK_RIGHT, InputEvent.ALT_DOWN_MASK), () -> { if (!t.fwd.isEmpty()) { t.back.add(cur); load(t, t.fwd.remove(t.fwd.size() - 1)); } });
+        f.addWindowListener(new WindowAdapter() { public void windowClosing(WindowEvent e) {
+            LinkedHashMap<String, String> o = new LinkedHashMap<>();
+            for (Tab x : tabs) if (x.url != null) o.put(x.url, x == t ? "*" : "-");
+            saveList("tabs", o);
+        } });
         f.setVisible(true);
-        load(start);
+        LinkedHashMap<String, String> o = new LinkedHashMap<>();
+        if (start.equals("about:home")) loadList("tabs", o);
+        if (o.isEmpty()) newTab(start);
+        else { Tab sel = null; for (Map.Entry<String, String> e : o.entrySet()) { newTab(e.getKey()); if (e.getValue().equals("*")) sel = t; } if (sel != null) show(sel); }
+    }
+
+    void key(KeyStroke k, final Runnable r) {
+        f.getRootPane().getInputMap(JComponent.WHEN_IN_FOCUSED_WINDOW).put(k, k.toString());
+        f.getRootPane().getActionMap().put(k.toString(), new AbstractAction() { public void actionPerformed(ActionEvent e) { r.run(); } });
+    }
+
+    void newTab(String u) {
+        Tab x = new Tab();
+        tabs.add(tabs.indexOf(t) + 1, x);
+        show(x);
+        load(x, u);
+    }
+
+    void close(Tab x) {
+        int i = tabs.indexOf(x);
+        tabs.remove(x);
+        if (tabs.isEmpty()) { newTab("about:home"); return; }
+        if (x == t) show(tabs.get(Math.max(0, i - 1)));
+        else strip();
+    }
+
+    /** make x the visible tab */
+    void show(Tab x) {
+        if (t != null && t != x) t.y = ((JViewport) view.getParent()).getViewPosition().y;
+        t = x;
+        cur = x.url;
+        bar.setText(x.url == null ? "" : x.url);
+        f.setTitle(x.title + " - tsubu");
+        view.setText(x.html == null ? "" : x.html);
+        Color c = W.BG;
+        try { if (x.bg != null) c = Color.decode(x.bg.length() == 4 ? "#" + x.bg.charAt(1) + x.bg.charAt(1) + x.bg.charAt(2) + x.bg.charAt(2) + x.bg.charAt(3) + x.bg.charAt(3) : x.bg); } catch (Exception e) { }
+        view.setBackground(c);
+        view.getParent().setBackground(c);
+        final int y = x.y;
+        SwingUtilities.invokeLater(() -> ((JViewport) view.getParent()).setViewPosition(new Point(0, y)));
+        lb.busy(x.busy);
+        strip();
+        upd();
+    }
+
+    /** redraw the tab chips */
+    void strip() {
+        strip.removeAll();
+        for (final Tab x : tabs) {
+            final W.Tab c = new W.Tab(x.title, x == t);
+            c.addMouseListener(new MouseAdapter() { public void mouseClicked(MouseEvent e) {
+                if (SwingUtilities.isMiddleMouseButton(e) || e.getX() > c.getWidth() - 26) close(x); else show(x);
+            } });
+            strip.add(c);
+        }
+        W.Btn plus = new W.Btn("+", () -> newTab("about:home"));
+        plus.setPreferredSize(new Dimension(30, 30));
+        plus.setFont(W.UI.deriveFont(20f));
+        strip.add(plus);
+        strip.revalidate();
+        strip.repaint();
     }
 
     W.Btn bk, fw, star;
@@ -97,8 +185,8 @@ public class Main extends Net<String> {
     final LinkedHashMap<String, String> bm = new LinkedHashMap<>(), hi = new LinkedHashMap<>();
 
     void upd() {
-        bk.live(!back.isEmpty());
-        fw.live(!fwd.isEmpty());
+        bk.live(!t.back.isEmpty());
+        fw.live(!t.fwd.isEmpty());
         star.setText(cur != null && bm.containsKey(cur) ? "\u2605" : "\u2606");
     }
 
@@ -128,35 +216,31 @@ public class Main extends Net<String> {
     }
 
     void go(String u) {
-        if (cur != null) back.add(cur);
-        fwd.clear();
-        load(u);
+        if (cur != null) t.back.add(cur);
+        t.fwd.clear();
+        load(t, u);
     }
 
-    void load(final String u) {
-        final int g = ++gen;
-        bar.setText(u);
-        lb.busy(true);
+    void load(final Tab x, final String u) {
+        final int g = ++x.gen;
+        x.busy = true;
+        if (x == t) { bar.setText(u); lb.busy(true); }
         new Thread(() -> {
             String[] fin = {u, null, null, null, null};
             String r;
-            try { r = fetch(u, 0, fin); } catch (Throwable x) { r = text("Error: " + x); }
+            try { r = fetch(u, 0, fin); } catch (Throwable e) { r = text("Error: " + e); }
             final String page = r;
             SwingUtilities.invokeLater(() -> {
-                if (g != gen) return;
-                lb.busy(false);
-                if (page == null) { upd(); return; }
-                cur = fin[0];
-                bar.setText(cur);
-                f.setTitle((fin[1] != null ? fin[1] + " - " : "") + "tsubu");
-                view.setText(page);
-                Color c = W.BG;
-                try { c = Color.decode(pbg.length() == 4 ? "#" + pbg.charAt(1) + pbg.charAt(1) + pbg.charAt(2) + pbg.charAt(2) + pbg.charAt(3) + pbg.charAt(3) : pbg); } catch (Exception x) { }
-                view.setBackground(c);
-                view.getParent().setBackground(c);
-                view.setCaretPosition(0);
-                if (!cur.startsWith("about:")) { hi.remove(cur); hi.put(cur, fin[1] != null ? fin[1] : cur); while (hi.size() > 300) hi.remove(hi.keySet().iterator().next()); saveList("history", hi); }
-                upd();
+                if (g != x.gen) return;
+                x.busy = false;
+                if (page == null) { if (x == t) { lb.busy(false); upd(); } return; }
+                x.url = fin[0];
+                x.title = fin[1] != null ? fin[1] : x.url.replaceFirst("^[a-z]+://", "");
+                x.html = page;
+                x.bg = fin[2];
+                x.y = 0;
+                if (!x.url.startsWith("about:")) { hi.remove(x.url); hi.put(x.url, x.title); while (hi.size() > 300) hi.remove(hi.keySet().iterator().next()); saveList("history", hi); }
+                if (x == t) show(x); else strip();
             });
         }).start();
     }
@@ -164,11 +248,9 @@ public class Main extends Net<String> {
     // ---- turning text into HTML ----
     static String esc(String s) { return s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;"); }
 
-    volatile String pbg = "#141a22";
     String page(String inner, HashMap<String, String> gs) {
         String bg = "#141a22", fg = "#d9d2c0";
         if (gs != null) { if (gs.get("dark-back-color") != null) bg = gs.get("dark-back-color"); if (gs.get("dark-font-color") != null) fg = gs.get("dark-font-color"); }
-        pbg = bg;
         return "<html><body bgcolor='" + esc(bg) + "' text='" + esc(fg) + "'>" + inner + "</body></html>";
     }
 
@@ -270,6 +352,7 @@ public class Main extends Net<String> {
         if (u.equals("about:feeds")) { fin[1] = "Feeds"; return gem("# Feeds\n\nFeed subscriptions are in the Android app for now.\n", u, false, fin, null); }
         fin[1] = "tsubu";
         HashMap<String, String> hs = pst(res0("home.gmi.style"));
+        fin[2] = hs.get("dark-back-color");
         return gem(res0("home.gmi") + "\n## bookmarks\n" + lst(bm, false), u, false, fin, hs);
     }
 
