@@ -18,3 +18,4 @@
 | 2026-12-28 | 0.14 (vc14) | 41253 | Gemstyle fetched only when declared (meta style= or "=> x.gmi.style" link line) by default; setting "Fetch Gemstyle: Only when declared / Also look for it" (pref gsm) |
 | 2026-12-28 | 0.15 (vc15) | 41253 | about:home in gemtext + ASCII art + built-in Gemstyle; emoji-proof glyphs (U+FE0E); pre fit 4% safety margin |
 | 2026-12-28 | 0.16 (vc16) | 33883 | own v2 signer tools/S.java (no 4 KB verity padding) + zopfli repack tools/z.py; no code change. tsubu-mini re-signed: 16,677 → 11,277 |
+| 2026-12-28 | 0.17 (vc17) | ~34,5xx | M.java split into B/N/R/U/M + T/L/K; home page as assets/home.gmi + home.gmi.style (+~630 B for the two asset entries) |

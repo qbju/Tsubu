@@ -9,7 +9,14 @@ Site and download: https://tsubu.surge.sh
 
 ## Layout
 
-- `app/` tsubu itself: one Activity in plain Java (`src/t/s/M.java`), no AndroidX, no Gradle.
+- `app/` tsubu itself in plain Java, no AndroidX, no Gradle. One Activity split into layers, each building on the one before:
+  - `B.java` shared state, prefs, small helpers, TOFU trust manager
+  - `N.java` networking: Gemini, Gopher(+), Spartan, Nex, Finger, Guppy, Misfin, Titan, Gemstyle fetch
+  - `R.java` rendering: gemtext, gopher menus, nex dirs, ANSI, Gemstyle, images
+  - `U.java` dialogs and menus: settings, find, identities, input, upload, save
+  - `M.java` the Activity: lifecycle, tabs, navigation
+  - `T.java` tab state, `L.java` link span, `K.java` client-certificate key manager
+- `app/assets/home.gmi` + `home.gmi.style` the built-in home page and its Gemstyle.
 - `app/tools/z.py` repacks the APK with zopfli (resources.arsc stays stored and 4-byte aligned).
 - `app/tools/S.java` a minimal APK Signature Scheme v2 signer (ECDSA P-256) that skips apksigner's 4 KB padding.
 - `mini/` tsubu-mini: the very first v0.1 (`classes.dex` kept as built) under its own package, so it installs next to tsubu.

@@ -1,0 +1,14 @@
+~ dark-back-color: #10151c
+~ light-back-color: #fbf7ec
+~ line-spacing: 1.25
+~ dark-font-color: #d9d2c0
+~ light-font-color: #3b3428
+~ ## dark-font-color: #8aa4bf
+~ ## light-font-color: #4a6378
+~ ## size: 0.85
+~ ## family: monospace
+~ > dark-font-color: #c9b98f
+~ > light-font-color: #7a6a45
+~ > slant: italic
+~ => dark-font-color: #f2d16b
+~ => light-font-color: #8a5a00

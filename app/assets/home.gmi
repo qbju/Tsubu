@@ -1,0 +1,23 @@
+```tsubu
+      .-~~-.
+     /  .   \       _           _
+    |    '   |     | |_ ____  _| |__ _  _
+    |  .     |     |  _(_-< || | '_ \ || |
+     \      /       \__/__/\_,_|_.__/\_,_|
+      '-..-'
+                    smolnet in a grain
+```
+
+> a tiny window onto the small internet
+
+## start here
+=> gemini://geminiprotocol.net/ gemini . geminiprotocol.net
+=> gopher://gopher.floodgap.com/ gopher . floodgap
+=> spartan://mozz.us/ spartan . mozz.us
+=> nex://nightfall.city/ nex . nightfall.city
+=> finger://tilde.team/ finger . tilde.team
+
+## your places
+=> about:bookmarks bookmarks
+=> about:feeds feeds
+=> about:history history
