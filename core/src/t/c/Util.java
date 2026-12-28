@@ -28,6 +28,12 @@ public final class Util {
         try { return URLDecoder.decode(s.replace("+", "%2B"), "UTF-8"); } catch (Exception e) { return s; }
     }
 
+    /** The page shown when a host has not answered within 5 seconds. */
+    public static String timedOut(String u) {
+        String h = u.replaceFirst("^[a-z]+://", "").replaceFirst("[/?#].*", "");
+        return "# Timed out\n\n" + h + " didn't answer within 5 seconds.\n\n=> " + u + " Try again\n";
+    }
+
     public static String res(String base, String l) {
         int s = base.indexOf("://");
         if (s > 0 && base.indexOf('/', s + 3) < 0) { int q = base.indexOf('?'); base = q < 0 ? base + "/" : base.substring(0, q) + "/" + base.substring(q); }

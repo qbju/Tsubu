@@ -428,6 +428,22 @@ public class Main extends Net<String> {
                 if (x == t) show(x); else strip();
             });
         }).start();
+        // nothing after 1 s: blank page; nothing after 5 s: give up and show the timeout page
+        javax.swing.Timer a1 = new javax.swing.Timer(1000, e -> { if (g == x.gen && x.busy && x == t) view.setText(""); });
+        javax.swing.Timer a5 = new javax.swing.Timer(5000, e -> {
+            if (g != x.gen || !x.busy) return;
+            x.gen++;
+            x.busy = false;
+            x.url = u;
+            x.title = "Timed out";
+            x.html = gem(timedOut(u), u, false, new String[5], null);
+            x.bg = null;
+            x.raw = null;
+            x.mime = null;
+            x.y = 0;
+            if (x == t) show(x); else strip();
+        });
+        a1.setRepeats(false); a5.setRepeats(false); a1.start(); a5.start();
     }
 
     void pinChanged(Tab x, String u, String[] p) {

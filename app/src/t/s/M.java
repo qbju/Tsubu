@@ -357,5 +357,25 @@ public class M extends U implements TextView.OnEditorActionListener, View.OnAppl
                 });
             }
         }.start();
+        // nothing after 1 s: blank page; nothing after 5 s: give up and show the timeout page
+        tv.postDelayed(new Runnable() { public void run() { if (g == t.gen && t.busy && t == cur) tv.setText(""); } }, 1000);
+        tv.postDelayed(new Runnable() {
+            public void run() {
+                if (g != t.gen || !t.busy) return;
+                t.gen++;
+                t.busy = false;
+                t.nav = false;
+                t.url = u;
+                t.raw = null;
+                t.mime = null;
+                t.body = gem(timedOut(u), u, false, new String[5], null);
+                t.y = 0;
+                t.lim = 0;
+                t.pbg = col(null);
+                t.ls = 0;
+                t.ttl = "Timed out";
+                if (t == cur) show(t); else strip();
+            }
+        }, 5000);
     }
 }
