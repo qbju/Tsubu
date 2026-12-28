@@ -156,8 +156,17 @@ public class M extends U implements TextView.OnEditorActionListener, View.OnAppl
         if (!(tv.getText() instanceof Spanned)) return false;
         int o = tv.getOffsetForPosition(tx, ty);
         L[] s = ((Spanned) tv.getText()).getSpans(o, o, L.class);
-        if (s.length == 0 || s[0].prompt != null) return false;
-        newTab(s[0].url);
+        if (s.length == 0) return false;
+        // long-press a link: see where it goes, then open, open in a new tab, copy or share
+        final L l = s[0];
+        new AlertDialog.Builder(this).setTitle(l.url).setItems(new String[]{"Open", "Open in new tab", "Copy link", "Share link"}, new android.content.DialogInterface.OnClickListener() {
+            public void onClick(android.content.DialogInterface d, int w) {
+                if (w == 0) l.onClick(tv);
+                else if (w == 1) newTab(l.url);
+                else if (w == 2) ((android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE)).setPrimaryClip(android.content.ClipData.newPlainText("url", l.url));
+                else startActivity(Intent.createChooser(new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, l.url), null));
+            }
+        }).show();
         return true;
     }
 
