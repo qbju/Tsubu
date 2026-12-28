@@ -1,0 +1,3 @@
+-keep class t.s.M { <init>(); }
+-allowaccessmodification
+-repackageclasses ''

@@ -1,0 +1,1760 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>tsubu — スモールネットを、ひと粒で。</title>
+  <meta name="description" content="Gemini・Gopher・Spartan・Nex・Finger・Guppy・Misfin に対応した Android ブラウザ。APK はたった 34 KB。">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=Noto+Sans+JP:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg-page: #161b22;
+      --bg-panel: #1d242d;
+      --bg-card: #202731;
+      --bg-cell: #212933;
+      --bg-pill: #232c37;
+      --bg-bezel: #0d1116;
+      --bg-input: #101720;
+      --bg-veil: #11171f;
+
+      --ink-strong: #f4f5f7;
+      --ink-body: #acb5c0;
+      --ink-muted: #7b8592;
+      --ink-ghost: #333d49;
+
+      --amber: #f2d16b;
+      --amber-hover: #f7dc88;
+      --amber-glyph: #e4b94d;
+      --amber-badge: #f0cd66;
+      --amber-bar: #edc95a;
+
+      --blue-live: #6aa8ff;
+      --blue-tag-bg: #639bf5;
+      --blue-tag-ink: #a9c9ff;
+      --blue-tap-cell: #3676d4;
+      --blue-tap-row: #2f6fe0;
+
+      --line-card: #333d49;
+      --line-step: #3b4653;
+      --line-dotted: #4a5563;
+      --line-rule: #47525e;
+      --line-footer: #29323c;
+      --line-island: #2a333e;
+
+      --font-sans: "Noto Sans JP", -apple-system, BlinkMacSystemFont, sans-serif;
+      --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+
+      --col-max: 1156px;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    html {
+      background-color: var(--bg-page);
+      color: var(--ink-body);
+      font-family: var(--font-sans);
+      font-size: 16px;
+      line-height: 1.6;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+      scroll-behavior: smooth;
+    }
+
+    body {
+      margin: 0;
+      background-color: var(--bg-page);
+      color: var(--ink-body);
+      overflow-x: hidden;
+      position: relative;
+    }
+
+    /* Subtle twinkling starfield / grain dots background */
+    #starfield {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 0;
+      opacity: 0.55;
+    }
+
+    .page-wrap {
+      position: relative;
+      z-index: 1;
+    }
+
+    .container {
+      width: 100%;
+      max-width: calc(var(--col-max) + 80px);
+      margin-inline: auto;
+      padding-inline: 40px;
+    }
+
+    a {
+      color: inherit;
+      text-decoration: none;
+    }
+
+    a:focus-visible,
+    button:focus-visible {
+      outline: 2px solid var(--blue-live);
+      outline-offset: 3px;
+    }
+
+    .mono {
+      font-family: var(--font-mono);
+    }
+
+    .accent {
+      color: var(--amber);
+    }
+
+    /* Header */
+    .site-header {
+      height: 65px;
+      padding-top: 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 9px;
+      color: var(--ink-strong);
+      font-size: 20px;
+      font-weight: 700;
+      letter-spacing: -0.4px;
+    }
+
+    .brand-mark {
+      display: block;
+      flex-shrink: 0;
+    }
+
+    .header-chip {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      background-color: var(--amber);
+      color: var(--bg-page);
+      font-size: 13.5px;
+      font-weight: 500;
+      padding: 6px 14px;
+      border-radius: 8px;
+      min-height: 36px;
+      transition: background-color 150ms ease, transform 120ms ease;
+    }
+
+    .header-chip:hover {
+      background-color: var(--amber-hover);
+    }
+
+    .header-chip:active {
+      transform: translateY(1px);
+    }
+
+    /* Hero */
+    .hero {
+      padding-top: 92px;
+      text-align: left;
+    }
+
+    .hero-wordmark {
+      margin: 0;
+      color: var(--ink-strong);
+      font-size: 164px;
+      line-height: 139px;
+      font-weight: 700;
+      letter-spacing: -9.8px;
+      will-change: letter-spacing;
+    }
+
+    .hero-tagline {
+      margin: 34px 0 0;
+      font-size: 26px;
+      line-height: 37.7px;
+      font-weight: 400;
+      color: var(--ink-strong);
+    }
+
+    .hero-sub {
+      margin: 14px 0 0;
+      max-width: 680px;
+      font-size: 16px;
+      line-height: 27px;
+      font-weight: 400;
+      color: var(--ink-body);
+    }
+
+    .hero-sub .proto-warm {
+      color: var(--amber);
+      transition: color 250ms ease;
+    }
+
+    .hero-actions {
+      margin-top: 32px;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 12px;
+    }
+
+    .btn-download {
+      display: inline-flex;
+      align-items: center;
+      gap: 9px;
+      background-color: var(--amber);
+      color: var(--bg-page);
+      font-size: 13.5px;
+      font-weight: 500;
+      padding: 13px 22px;
+      min-height: 46px;
+      border-radius: 6px;
+      border: none;
+      cursor: pointer;
+      transition: background-color 150ms ease, transform 120ms ease;
+    }
+
+    .btn-download svg {
+      color: var(--bg-page);
+      transition: transform 120ms ease;
+    }
+
+    .btn-download:hover {
+      background-color: var(--amber-hover);
+    }
+
+    .btn-download:active {
+      transform: translateY(1px);
+    }
+
+    .btn-download:active svg {
+      transform: translateY(2px);
+    }
+
+    .hero-meta {
+      margin: 0;
+      font-size: 12.5px;
+      line-height: 19px;
+      color: var(--ink-muted);
+      font-family: var(--font-mono);
+    }
+
+    .hero-stage {
+      margin-top: 72px;
+      position: relative;
+      display: flex;
+      justify-content: center;
+      align-items: flex-start;
+    }
+
+    .hero-grain-mark {
+      position: absolute;
+      left: 180px;
+      top: 120px;
+      width: 132px;
+      height: 132px;
+      pointer-events: none;
+    }
+
+    /* Phone frame */
+    .phone {
+      width: 312px;
+      aspect-ratio: 312 / 540;
+      background-color: var(--bg-bezel);
+      border-radius: 46px;
+      padding: 10px;
+      border: 1px solid var(--line-card);
+      flex-shrink: 0;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .phone-screen {
+      flex: 1;
+      width: 100%;
+      background-color: var(--bg-page);
+      border-radius: 34px;
+      overflow: hidden;
+      position: relative;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .phone-shot {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      object-position: top center;
+      display: block;
+    }
+
+    .phone-pills {
+      position: absolute;
+      left: 14px;
+      right: 14px;
+      bottom: 14px;
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      pointer-events: none;
+    }
+
+    .caption-pill {
+      display: inline-flex;
+      align-items: center;
+      padding: 3px 8px;
+      border-radius: 4px;
+      background-color: rgba(13, 17, 22, 0.84);
+      border: 1px solid var(--line-card);
+      color: var(--ink-strong);
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      font-weight: 500;
+      letter-spacing: 0.2px;
+    }
+
+    .caption-pill.is-amber {
+      color: var(--amber);
+    }
+
+    /* Section headings */
+    .section-heading {
+      margin: 0;
+      color: var(--ink-strong);
+      font-size: 56px;
+      line-height: 64px;
+      font-weight: 500;
+      letter-spacing: -1.7px;
+    }
+
+    .section-intro {
+      margin: 22px 0 0;
+      font-size: 25px;
+      line-height: 37.5px;
+      font-weight: 400;
+      color: var(--ink-body);
+    }
+
+    .section-label {
+      font-size: 11px;
+      font-weight: 500;
+      letter-spacing: 2.2px;
+      text-transform: uppercase;
+      color: var(--ink-body);
+    }
+
+    /* Protocols */
+    .protocols {
+      margin-top: 132px;
+      text-align: center;
+    }
+
+    .protocol-panel {
+      margin-top: 44px;
+      background-color: var(--bg-panel);
+      border: 1px solid var(--line-card);
+      border-radius: 12px;
+      padding: 12px;
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 10px;
+      text-align: left;
+    }
+
+    .protocol-cell {
+      background-color: var(--bg-cell);
+      border-radius: 8px;
+      padding: 16px 14px;
+      min-height: 92px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      border: 1px solid transparent;
+      transition: background-color 150ms ease, border-color 150ms ease;
+    }
+
+    .protocol-cell:hover {
+      background-color: rgba(54, 118, 212, 0.22);
+      border-color: var(--blue-tap-cell);
+    }
+
+    .protocol-scheme {
+      font-family: var(--font-mono);
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--amber);
+      transition: color 150ms ease;
+    }
+
+    .protocol-cell:hover .protocol-scheme {
+      color: var(--ink-strong);
+    }
+
+    .protocol-desc {
+      margin: 0;
+      font-size: 12.5px;
+      line-height: 19px;
+      color: var(--ink-body);
+    }
+
+    /* Screenshot Gallery */
+    .gallery-section {
+      margin-top: 96px;
+      position: relative;
+    }
+
+    .gallery-viewport {
+      position: relative;
+      width: 100%;
+    }
+
+    .gallery-viewport::before,
+    .gallery-viewport::after {
+      content: "";
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      width: 48px;
+      pointer-events: none;
+      z-index: 2;
+    }
+
+    .gallery-viewport::before {
+      left: 0;
+      background: linear-gradient(to right, var(--bg-veil), transparent);
+    }
+
+    .gallery-viewport::after {
+      right: 0;
+      background: linear-gradient(to left, var(--bg-veil), transparent);
+    }
+
+    .gallery-track {
+      display: flex;
+      gap: 56px;
+      overflow-x: auto;
+      scroll-snap-type: x mandatory;
+      padding: 4px max(40px, calc((100vw - var(--col-max)) / 2 - 40px)) 20px;
+      scrollbar-width: thin;
+      scrollbar-color: var(--line-card) transparent;
+    }
+
+    .gallery-track::-webkit-scrollbar {
+      height: 6px;
+    }
+
+    .gallery-track::-webkit-scrollbar-track {
+      background: transparent;
+    }
+
+    .gallery-track::-webkit-scrollbar-thumb {
+      background-color: var(--line-card);
+      border-radius: 999px;
+    }
+
+    .gallery-item {
+      scroll-snap-align: center;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 14px;
+      flex-shrink: 0;
+    }
+
+    .gallery-caption {
+      margin: 0;
+      font-size: 13.5px;
+      font-weight: 500;
+      color: var(--ink-body);
+      letter-spacing: 0.2px;
+    }
+
+    /* Features */
+    .features {
+      margin-top: 112px;
+    }
+
+    .dotted-rule {
+      width: 100%;
+      height: 1px;
+      border: none;
+      border-top: 1px dotted var(--line-rule);
+      margin: 0;
+      transform-origin: left center;
+    }
+
+    .features-label {
+      margin-top: 22px;
+      display: inline-block;
+      width: 96px;
+      font-size: 12px;
+      font-weight: 500;
+      letter-spacing: 2.4px;
+      color: var(--ink-body);
+    }
+
+    .features-heading {
+      margin-top: 48px;
+    }
+
+    .bento {
+      margin-top: 52px;
+      display: grid;
+      grid-template-columns: repeat(6, minmax(0, 1fr));
+      gap: 14px;
+    }
+
+    .bento-card {
+      background-color: var(--bg-card);
+      border: 1px solid var(--line-card);
+      border-radius: 12px;
+      padding: 26px;
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-start;
+      min-height: 164px;
+    }
+
+    .bento-card.span-2 { grid-column: span 2; }
+    .bento-card.span-3 { grid-column: span 3; }
+    .bento-card.span-4 { grid-column: span 4; }
+
+    .bento-head {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .bento-title {
+      margin: 0;
+      font-size: 18px;
+      line-height: 25.2px;
+      font-weight: 500;
+      color: var(--ink-strong);
+    }
+
+    .tag-new {
+      display: inline-flex;
+      align-items: center;
+      padding: 2px 6px;
+      border-radius: 4px;
+      background-color: var(--blue-tag-bg);
+      color: var(--bg-page);
+      font-family: var(--font-mono);
+      font-size: 10px;
+      font-weight: 500;
+      letter-spacing: 0.4px;
+    }
+
+    .bento-body {
+      margin: 10px 0 0;
+      font-size: 13px;
+      line-height: 21px;
+      color: var(--ink-body);
+    }
+
+    /* Size comparison */
+    .size-section {
+      margin-top: 128px;
+    }
+
+    .size-lead {
+      margin: 22px 0 0;
+      max-width: 720px;
+      font-size: 15px;
+      line-height: 26px;
+      color: var(--ink-body);
+    }
+
+    .size-devices {
+      margin-top: 52px;
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+      gap: 48px;
+    }
+
+    .phone-dotted {
+      width: 214px;
+      height: 434px;
+      border-radius: 46px;
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      padding: 40px 24px 32px;
+      flex-shrink: 0;
+    }
+
+    .phone-dotted-svg {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+    }
+
+    .phone-dotted-name {
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--ink-strong);
+      letter-spacing: -0.3px;
+    }
+
+    .phone-dotted-foot {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .size-amber-bar {
+      width: 56px;
+      height: 3px;
+      background-color: var(--amber-bar);
+      border-radius: 2px;
+      transform-origin: left center;
+    }
+
+    .phone-dotted-size {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: var(--amber);
+    }
+
+    .phone-ordinary {
+      width: 312px;
+      height: 520px;
+      background-color: var(--bg-bezel);
+      border: 1px solid var(--line-card);
+      border-radius: 46px;
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      flex-shrink: 0;
+    }
+
+    .phone-ordinary-screen {
+      flex: 1;
+      background-color: var(--bg-panel);
+      border-radius: 34px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      padding: 24px;
+      text-align: center;
+    }
+
+    .phone-ordinary-label {
+      font-size: 15px;
+      font-weight: 500;
+      color: var(--ink-body);
+    }
+
+    /* Playful size bar */
+    .size-bars {
+      margin-top: 40px;
+      background-color: var(--bg-panel);
+      border: 1px solid var(--line-card);
+      border-radius: 12px;
+      padding: 22px 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .size-bar-row {
+      display: grid;
+      grid-template-columns: 160px 1fr 90px;
+      align-items: center;
+      gap: 16px;
+    }
+
+    .size-bar-name {
+      font-size: 13.5px;
+      font-weight: 500;
+      color: var(--ink-strong);
+    }
+
+    .size-bar-track {
+      height: 10px;
+      background-color: var(--bg-input);
+      border-radius: 4px;
+      overflow: hidden;
+      border: 1px solid var(--line-card);
+    }
+
+    .size-bar-fill {
+      height: 100%;
+      border-radius: 3px;
+    }
+
+    .size-bar-fill.is-tsubu {
+      width: 2px;
+      background-color: var(--amber-bar);
+    }
+
+    .size-bar-fill.is-normal {
+      width: 100%;
+      background-color: var(--line-dotted);
+    }
+
+    .size-bar-val {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      text-align: right;
+      color: var(--ink-body);
+    }
+
+    .size-bar-val.is-amber {
+      color: var(--amber);
+    }
+
+    .size-rule {
+      margin: 22px 0 0;
+      border: none;
+      border-top: 1px solid var(--line-step);
+    }
+
+    .size-cols {
+      margin-top: 18px;
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 24px;
+      font-size: 13.5px;
+      line-height: 22px;
+      color: var(--ink-body);
+    }
+
+    .size-cols strong {
+      color: var(--ink-strong);
+      font-weight: 500;
+    }
+
+    /* Install */
+    .install-section {
+      margin-top: 116px;
+    }
+
+    .steps-grid {
+      margin-top: 48px;
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 20px;
+    }
+
+    .step-card {
+      background-color: var(--bg-panel);
+      border: 1px solid var(--line-step);
+      border-radius: 12px;
+      padding: 28px 26px;
+      min-height: 228px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+
+    .step-badge {
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      background-color: var(--amber-badge);
+      color: var(--bg-page);
+      font-family: var(--font-mono);
+      font-size: 13px;
+      font-weight: 500;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .step-title {
+      margin: 16px 0 0;
+      font-size: 17px;
+      line-height: 23.8px;
+      font-weight: 500;
+      color: var(--ink-strong);
+    }
+
+    .step-body {
+      margin: 8px 0 0;
+      font-size: 13px;
+      line-height: 21px;
+      color: var(--ink-body);
+    }
+
+    .step-foot {
+      margin-top: 20px;
+    }
+
+    .step-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      width: 100%;
+      min-height: 44px;
+      padding: 10px 16px;
+      border-radius: 6px;
+      background-color: var(--amber);
+      color: var(--bg-page);
+      font-size: 13.5px;
+      font-weight: 500;
+      transition: background-color 150ms ease, transform 120ms ease;
+    }
+
+    .step-btn:hover {
+      background-color: var(--amber-hover);
+    }
+
+    .step-btn:active {
+      transform: translateY(1px);
+    }
+
+    .step-note {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: var(--ink-muted);
+    }
+
+    .sig-box {
+      margin-top: 20px;
+      background-color: var(--bg-panel);
+      border: 1px solid var(--line-card);
+      border-radius: 12px;
+      padding: 20px 24px;
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      line-height: 18.4px;
+      color: var(--ink-body);
+    }
+
+    .sig-label {
+      display: block;
+      color: var(--amber);
+      margin-bottom: 6px;
+      font-weight: 500;
+    }
+
+    .sig-hash {
+      word-break: break-all;
+      color: var(--ink-strong);
+    }
+
+    /* Starter links */
+    .starter-section {
+      margin-top: 96px;
+    }
+
+    .starter-heading {
+      margin-top: 22px;
+    }
+
+    .address-list {
+      margin-top: 44px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .address-row {
+      background-color: var(--bg-panel);
+      border: 1px solid var(--line-card);
+      border-radius: 12px;
+      padding: 13px 18px;
+      min-height: 58px;
+      display: grid;
+      grid-template-columns: 10px minmax(180px, 1fr) minmax(240px, 1.3fr) auto;
+      align-items: center;
+      gap: 16px;
+      transition: background-color 150ms ease, border-color 150ms ease;
+    }
+
+    .address-row:hover {
+      background-color: rgba(47, 111, 224, 0.18);
+      border-color: var(--blue-tap-row);
+    }
+
+    .address-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background-color: var(--amber-badge);
+    }
+
+    .address-meta {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .address-name {
+      font-size: 17px;
+      line-height: 23.8px;
+      font-weight: 500;
+      color: var(--ink-strong);
+    }
+
+    .address-note {
+      font-size: 12.5px;
+      line-height: 18px;
+      color: var(--ink-body);
+    }
+
+    .address-url {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      line-height: 16.8px;
+      color: var(--ink-body);
+      word-break: break-all;
+      transition: color 150ms ease;
+    }
+
+    .address-row:hover .address-url {
+      color: var(--amber);
+    }
+
+    .address-open {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      background-color: var(--bg-pill);
+      color: var(--amber);
+      font-size: 13.5px;
+      font-weight: 500;
+      padding: 7px 14px;
+      border-radius: 6px;
+      transition: color 150ms ease;
+    }
+
+    .address-row:hover .address-open {
+      color: var(--ink-strong);
+    }
+
+    /* Footer */
+    .site-footer {
+      margin-top: 128px;
+      border-top: 1px solid var(--line-footer);
+      padding: 36px 0 38px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+    }
+
+    .footer-left {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .footer-wordmark {
+      font-size: 20px;
+      font-weight: 500;
+      color: var(--ink-strong);
+    }
+
+    .footer-tagline {
+      margin: 0;
+      font-size: 13px;
+      color: var(--ink-muted);
+    }
+
+    .footer-right {
+      font-family: var(--font-mono);
+      font-size: 13px;
+      color: var(--ink-muted);
+    }
+
+    /* Motion states (enhanced progressively via JS) */
+    .js-motion .reveal {
+      opacity: 0;
+      transform: translateY(14px);
+      transition: opacity 450ms ease, transform 450ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .js-motion .reveal.is-in {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    .js-motion .hero-wordmark {
+      letter-spacing: -4px;
+      transition: letter-spacing 700ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .js-motion .hero-wordmark.is-settled {
+      letter-spacing: -9.8px;
+    }
+
+    .js-motion .dotted-rule {
+      transform: scaleX(0);
+      transition: transform 700ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .js-motion .dotted-rule.is-in {
+      transform: scaleX(1);
+    }
+
+    .js-motion .size-amber-bar {
+      transform: scaleX(0);
+      transition: transform 500ms cubic-bezier(0.22, 1, 0.36, 1) 400ms;
+    }
+
+    .js-motion .size-amber-bar.is-in {
+      transform: scaleX(1);
+    }
+
+    /* Responsive */
+    @media (max-width: 1060px) {
+      .hero-wordmark {
+        font-size: 118px;
+        line-height: 104px;
+        letter-spacing: -7px;
+      }
+
+      .js-motion .hero-wordmark.is-settled {
+        letter-spacing: -7px;
+      }
+
+      .hero-grain-mark {
+        left: 48px;
+      }
+
+      .protocol-panel {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+
+      .bento {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+      }
+
+      .bento-card.span-2,
+      .bento-card.span-3,
+      .bento-card.span-4 {
+        grid-column: span 1;
+      }
+
+      .bento-card.md-span-2 {
+        grid-column: span 2;
+      }
+    }
+
+    @media (max-width: 820px) {
+      .hero {
+        padding-top: 64px;
+      }
+
+      .hero-wordmark {
+        font-size: 96px;
+        line-height: 86px;
+        letter-spacing: -5.5px;
+      }
+
+      .js-motion .hero-wordmark.is-settled {
+        letter-spacing: -5.5px;
+      }
+
+      .hero-tagline {
+        font-size: 21px;
+        line-height: 31px;
+      }
+
+      .hero-grain-mark {
+        display: none;
+      }
+
+      .section-heading {
+        font-size: 40px;
+        line-height: 48px;
+        letter-spacing: -1.1px;
+      }
+
+      .section-intro {
+        font-size: 20px;
+        line-height: 30px;
+      }
+
+      .phone {
+        width: 270px;
+        border-radius: 38px;
+      }
+
+      .phone-screen {
+        border-radius: 28px;
+      }
+
+      .gallery-track {
+        gap: 32px;
+      }
+
+      .bento {
+        grid-template-columns: 1fr;
+      }
+
+      .bento-card.md-span-2 {
+        grid-column: span 1;
+      }
+
+      .size-devices {
+        flex-direction: column;
+        align-items: center;
+        gap: 28px;
+      }
+
+      .phone-ordinary {
+        width: 270px;
+        height: 440px;
+        border-radius: 38px;
+      }
+
+      .phone-ordinary-screen {
+        border-radius: 28px;
+      }
+
+      .size-cols {
+        grid-template-columns: 1fr;
+      }
+
+      .steps-grid {
+        grid-template-columns: 1fr;
+      }
+
+      .address-row {
+        grid-template-columns: 10px 1fr auto;
+      }
+
+      .address-url {
+        grid-column: 2 / 3;
+      }
+
+      .address-open {
+        grid-row: 1 / 3;
+        grid-column: 3 / 4;
+      }
+
+      .site-footer {
+        flex-direction: column;
+        align-items: flex-start;
+      }
+    }
+
+    @media (max-width: 600px) {
+      .container {
+        padding-inline: 20px;
+      }
+
+      .hero-wordmark {
+        font-size: 78px;
+        line-height: 72px;
+        letter-spacing: -4.2px;
+      }
+
+      .js-motion .hero-wordmark.is-settled {
+        letter-spacing: -4.2px;
+      }
+
+      .section-heading {
+        font-size: 34px;
+        line-height: 42px;
+      }
+
+      .protocol-panel {
+        grid-template-columns: 1fr;
+      }
+
+      .size-bar-row {
+        grid-template-columns: 1fr auto;
+        gap: 8px 12px;
+      }
+
+      .size-bar-track {
+        grid-column: 1 / -1;
+        order: 3;
+      }
+
+      .gallery-viewport::before,
+      .gallery-viewport::after {
+        width: 24px;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      html {
+        scroll-behavior: auto;
+      }
+      .js-motion .reveal,
+      .js-motion .hero-wordmark,
+      .js-motion .dotted-rule,
+      .js-motion .size-amber-bar {
+        opacity: 1 !important;
+        transform: none !important;
+        transition: none !important;
+      }
+      .js-motion .hero-wordmark {
+        letter-spacing: -9.8px !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <canvas id="starfield" aria-hidden="true"></canvas>
+
+  <div class="page-wrap">
+    <!-- Header -->
+    <div class="container">
+      <header class="site-header">
+        <a href="#" class="brand" aria-label="tsubu トップへ">
+          <svg class="brand-mark" width="24" height="24" viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="12" cy="12" r="11" fill="#1d2b3a" stroke="#333d49" stroke-width="1"/>
+            <path d="M12 5.4 C15.2 8.4 16 12.2 14.8 15.2 C14.1 17 13.1 18 12 18 C10.9 18 9.9 17 9.2 15.2 C8 12.2 8.8 8.4 12 5.4 Z" fill="#f2d16b"/>
+          </svg>
+          <span>tsubu</span>
+        </a>
+        <a href="tsubu-0.16.apk" download class="header-chip">APK</a>
+      </header>
+    </div>
+
+    <main>
+      <!-- Hero -->
+      <section class="hero">
+        <div class="container">
+          <h1 class="hero-wordmark" id="hero-wordmark">tsubu</h1>
+          <p class="hero-tagline reveal">スモールネットを、<span class="accent">ひと粒で。</span></p>
+          <p class="hero-sub reveal">
+            <span class="proto-warm">Gemini</span>・<span class="proto-warm">Gopher</span>・<span class="proto-warm">Spartan</span>・<span class="proto-warm">Nex</span>・Finger・Guppy・Misfin に対応した Android ブラウザ。APK はたった <span class="accent mono">34 KB</span>。
+          </p>
+
+          <div class="hero-actions reveal">
+            <a href="tsubu-0.16.apk" download class="btn-download">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M12 3v12"/>
+                <polyline points="7 10 12 15 17 10"/>
+                <path d="M5 20h14"/>
+              </svg>
+              <span>APK をダウンロード (v0.16・34 KB)</span>
+            </a>
+            <p class="hero-meta">Android 7.0 以上 / 広告・トラッキングなし / 権限はインターネットのみ</p>
+          </div>
+
+          <div class="hero-stage reveal">
+            <svg class="hero-grain-mark" viewBox="0 0 132 132" aria-hidden="true">
+              <circle cx="66" cy="66" r="62" fill="#1d2b3a" stroke="#333d49" stroke-width="1.5"/>
+              <path d="M66 28 C84 46 88 68 81 85 C77 95 72 101 66 101 C60 101 55 95 51 85 C44 68 48 46 66 28 Z" fill="#f2d16b"/>
+            </svg>
+
+            <div class="phone">
+              <div class="phone-screen">
+                <img src="shots/gemini.jpg" alt="tsubu で geminiprotocol.net を開いた画面" class="phone-shot" width="540" height="960">
+                <div class="phone-pills">
+                  <span class="caption-pill">tsubu browser</span>
+                  <span class="caption-pill is-amber">34 KB</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Protocols -->
+      <section class="protocols" id="protocols">
+        <div class="container">
+          <h2 class="section-heading reveal">対応<span class="accent">プロトコル</span></h2>
+          <p class="section-intro reveal">テキストで動く小さなプロトコルを、ちゃんと見やすく。</p>
+
+          <div class="protocol-panel reveal">
+            <div class="protocol-cell">
+              <span class="protocol-scheme">gemini://</span>
+              <p class="protocol-desc">TLS + TOFU 証明書ピン留め、入力、リダイレクト、クライアント証明書</p>
+            </div>
+            <div class="protocol-cell">
+              <span class="protocol-scheme">gopher://</span>
+              <p class="protocol-desc">メニュー、検索、Gopher+（属性表示・+ASK フォーム）</p>
+            </div>
+            <div class="protocol-cell">
+              <span class="protocol-scheme">spartan://</span>
+              <p class="protocol-desc">=: 入力リンク対応</p>
+            </div>
+            <div class="protocol-cell">
+              <span class="protocol-scheme">nex://</span>
+              <p class="protocol-desc">ディレクトリ表示</p>
+            </div>
+            <div class="protocol-cell">
+              <span class="protocol-scheme">finger://</span>
+              <p class="protocol-desc">~ユーザーの .plan を見る</p>
+            </div>
+            <div class="protocol-cell">
+              <span class="protocol-scheme">guppy://</span>
+              <p class="protocol-desc">UDP の小さなプロトコル</p>
+            </div>
+            <div class="protocol-cell">
+              <span class="protocol-scheme">misfin://</span>
+              <p class="protocol-desc">Gemini 流のメールを送信</p>
+            </div>
+            <div class="protocol-cell">
+              <span class="protocol-scheme">titan://</span>
+              <p class="protocol-desc">テキストのアップロード</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Screenshot Gallery -->
+      <section class="gallery-section" aria-label="スクリーンショットギャラリー">
+        <div class="gallery-viewport">
+          <div class="gallery-track">
+            <figure class="gallery-item">
+              <div class="phone">
+                <div class="phone-screen">
+                  <img src="shots/gemini.jpg" alt="Gemini カプセル geminiprotocol.net の表示" class="phone-shot" width="540" height="960" loading="lazy">
+                  <div class="phone-pills">
+                    <span class="caption-pill">Gemini</span>
+                    <span class="caption-pill is-amber">TLS + TOFU</span>
+                  </div>
+                </div>
+              </div>
+              <figcaption class="gallery-caption">Gemini</figcaption>
+            </figure>
+
+            <figure class="gallery-item">
+              <div class="phone">
+                <div class="phone-screen">
+                  <img src="shots/gopher.jpg" alt="タイプアイコン付き Gopher+ メニューの表示" class="phone-shot" width="540" height="960" loading="lazy">
+                  <div class="phone-pills">
+                    <span class="caption-pill">Gopher+</span>
+                    <span class="caption-pill is-amber">menu</span>
+                  </div>
+                </div>
+              </div>
+              <figcaption class="gallery-caption">Gopher+ メニュー</figcaption>
+            </figure>
+
+            <figure class="gallery-item">
+              <div class="phone">
+                <div class="phone-screen">
+                  <img src="shots/spartan.jpg" alt="Spartan の ANSI カラーアート表示" class="phone-shot" width="540" height="960" loading="lazy">
+                  <div class="phone-pills">
+                    <span class="caption-pill">Spartan</span>
+                    <span class="caption-pill is-amber">ANSI</span>
+                  </div>
+                </div>
+              </div>
+              <figcaption class="gallery-caption">Spartan の ANSI アート</figcaption>
+            </figure>
+
+            <figure class="gallery-item">
+              <div class="phone">
+                <div class="phone-screen">
+                  <img src="shots/nex.jpg" alt="Nex nightfall.city のディレクトリ表示" class="phone-shot" width="540" height="960" loading="lazy">
+                  <div class="phone-pills">
+                    <span class="caption-pill">Nex</span>
+                    <span class="caption-pill is-amber">directory</span>
+                  </div>
+                </div>
+              </div>
+              <figcaption class="gallery-caption">Nex</figcaption>
+            </figure>
+
+            <figure class="gallery-item">
+              <div class="phone">
+                <div class="phone-screen">
+                  <img src="shots/gemstyle.jpg" alt="Gemstyle が適用されたページ表示" class="phone-shot" width="540" height="960" loading="lazy">
+                  <div class="phone-pills">
+                    <span class="caption-pill">Gemstyle</span>
+                    <span class="caption-pill is-amber">style</span>
+                  </div>
+                </div>
+              </div>
+              <figcaption class="gallery-caption">Gemstyle</figcaption>
+            </figure>
+          </div>
+        </div>
+      </section>
+
+      <!-- Features -->
+      <section class="features" id="features">
+        <div class="container">
+          <hr class="dotted-rule">
+          <div class="features-label">FEATURES</div>
+          <h2 class="section-heading features-heading reveal">ちいさくて、<br><span class="accent">ちゃんと動く。</span></h2>
+
+          <div class="bento">
+            <article class="bento-card span-2 reveal">
+              <h3 class="bento-title">タブ</h3>
+              <p class="bento-body">複数のカプセルやメニューをタブで切り替え。</p>
+            </article>
+
+            <article class="bento-card span-2 reveal">
+              <h3 class="bento-title">ブックマーク・履歴</h3>
+              <p class="bento-body">お気に入りの保存と閲覧履歴の確認。</p>
+            </article>
+
+            <article class="bento-card span-2 reveal">
+              <div class="bento-head">
+                <h3 class="bento-title">Gemini フィード購読 (gemsub)</h3>
+                <span class="tag-new">gemsub</span>
+              </div>
+              <p class="bento-body">Gemini の更新をそのまま購読。</p>
+            </article>
+
+            <article class="bento-card span-4 md-span-2 reveal">
+              <h3 class="bento-title">ページ内検索</h3>
+              <p class="bento-body">長いテキストページでもキーワードをすぐに見つけられる。</p>
+            </article>
+
+            <article class="bento-card span-2 reveal">
+              <h3 class="bento-title">インライン画像</h3>
+              <p class="bento-body">画像リンクをページ内でそのまま表示。</p>
+            </article>
+
+            <article class="bento-card span-2 md-span-2 reveal">
+              <h3 class="bento-title">Gemstyle 対応</h3>
+              <p class="bento-body">Gemstyle で装飾されたページを再現。</p>
+            </article>
+
+            <article class="bento-card span-2 reveal">
+              <h3 class="bento-title">ANSI カラー</h3>
+              <p class="bento-body">エスケープシーケンスの色付きテキストやアートを表示。</p>
+            </article>
+
+            <article class="bento-card span-2 reveal">
+              <h3 class="bento-title">クライアント証明書</h3>
+              <p class="bento-body">端末内での新規作成と PEM インポートに対応。</p>
+            </article>
+
+            <article class="bento-card span-2 reveal">
+              <h3 class="bento-title">ページ保存・共有</h3>
+              <p class="bento-body">開いたページの保存と他アプリへの共有。</p>
+            </article>
+
+            <article class="bento-card span-2 reveal">
+              <h3 class="bento-title">フォントサイズ・テーマ・アクセント色の設定</h3>
+              <p class="bento-body">読みやすい文字サイズと好みの配色に調整。</p>
+            </article>
+
+            <article class="bento-card span-2 reveal">
+              <h3 class="bento-title">ダーク・ライト自動切替</h3>
+              <p class="bento-body">システム設定に合わせて自動で切り替え。</p>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <!-- Size Comparison -->
+      <section class="size-section" id="why-37kb">
+        <div class="container">
+          <h2 class="section-heading reveal">なぜ <span class="accent">34 KB</span>？</h2>
+          <p class="size-lead reveal">
+            AndroidX もレイアウト XML も使わず、素の Java と Android 標準 API だけで書いた単一アクティビティのアプリ。ソケットも TLS も自前で扱うので、余計なものは一切入っていない。
+          </p>
+
+          <div class="size-devices reveal">
+            <div class="phone-dotted" aria-label="tsubu 34 KB">
+              <svg class="phone-dotted-svg" viewBox="0 0 214 434" fill="none" aria-hidden="true">
+                <rect x="2" y="2" width="210" height="430" rx="44" stroke="#4a5563" stroke-width="2" stroke-dasharray="6 6"/>
+              </svg>
+              <span class="phone-dotted-name">tsubu</span>
+              <div class="phone-dotted-foot">
+                <div class="size-amber-bar"></div>
+                <span class="phone-dotted-size">34 KB</span>
+              </div>
+            </div>
+
+            <div class="phone-ordinary" aria-label="ふつうのブラウザ 約 100 MB">
+              <div class="phone-ordinary-screen">
+                <span class="phone-ordinary-label">ふつうのブラウザ</span>
+                <span class="caption-pill">~100 MB</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="size-bars reveal" aria-label="APK サイズ比較バー">
+            <div class="size-bar-row">
+              <span class="size-bar-name">tsubu</span>
+              <div class="size-bar-track" role="presentation">
+                <div class="size-bar-fill is-tsubu" title="34 KB (0.037%)"></div>
+              </div>
+              <span class="size-bar-val is-amber">34 KB</span>
+            </div>
+            <div class="size-bar-row">
+              <span class="size-bar-name">ふつうのブラウザ</span>
+              <div class="size-bar-track" role="presentation">
+                <div class="size-bar-fill is-normal" title="~100 MB"></div>
+              </div>
+              <span class="size-bar-val">~100 MB</span>
+            </div>
+          </div>
+
+          <hr class="size-rule">
+          <div class="size-cols reveal">
+            <div><strong>tsubu:</strong> 素の Java + Android 標準 API のみ。単一アクティビティ、外部ライブラリなし。</div>
+            <div><strong>ふつうのブラウザ:</strong> 巨大なレンダリングエンジンやフレームワーク群を抱え、およそ 100 MB。</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Install -->
+      <section class="install-section" id="install">
+        <div class="container">
+          <h2 class="section-heading reveal"><span class="accent">インストール</span></h2>
+
+          <div class="steps-grid">
+            <div class="step-card reveal">
+              <div>
+                <span class="step-badge">1</span>
+                <h3 class="step-title">APK をダウンロード</h3>
+                <p class="step-body">v0.16（34 KB）の APK ファイルを端末に保存します。</p>
+              </div>
+              <div class="step-foot">
+                <a href="tsubu-0.16.apk" download class="step-btn">ダウンロード</a>
+              </div>
+            </div>
+
+            <div class="step-card reveal">
+              <div>
+                <span class="step-badge">2</span>
+                <h3 class="step-title">「提供元不明のアプリ」を許可</h3>
+                <p class="step-body">初回のみ、お使いのブラウザやファイラーからのインストールを許可します。</p>
+              </div>
+              <div class="step-foot">
+                <span class="step-note">設定 → セキュリティ</span>
+              </div>
+            </div>
+
+            <div class="step-card reveal">
+              <div>
+                <span class="step-badge">3</span>
+                <h3 class="step-title">開いてインストール</h3>
+                <p class="step-body">ダウンロードした APK をタップしてインストールすれば完了です。</p>
+              </div>
+              <div class="step-foot">
+                <span class="step-note">Android 7.0 以上対応</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="sig-box reveal">
+            <span class="sig-label">署名証明書 SHA-256</span>
+            <code class="sig-hash">da19eac9c36427704a1fc3036c8ba7d70e6bc3bd91d8d739ec872df58372b169</code>
+          </div>
+        </div>
+      </section>
+
+      <!-- Starter Links -->
+      <section class="starter-section" id="starter">
+        <div class="container">
+          <div class="section-label">STARTER LINKS</div>
+          <h2 class="section-heading starter-heading reveal">まずは<span class="accent">ここへ</span></h2>
+
+          <div class="address-list">
+            <a href="gemini://geminiprotocol.net/" class="address-row reveal">
+              <span class="address-dot" aria-hidden="true"></span>
+              <span class="address-meta">
+                <span class="address-name">Gemini Protocol</span>
+                <span class="address-note">Gemini 公式カプセル</span>
+              </span>
+              <span class="address-url">gemini://geminiprotocol.net/</span>
+              <span class="address-open">Open</span>
+            </a>
+
+            <a href="gopher://gopher.floodgap.com/" class="address-row reveal">
+              <span class="address-dot" aria-hidden="true"></span>
+              <span class="address-meta">
+                <span class="address-name">Floodgap Systems</span>
+                <span class="address-note">老舗 Gopher ホール</span>
+              </span>
+              <span class="address-url">gopher://gopher.floodgap.com/</span>
+              <span class="address-open">Open</span>
+            </a>
+
+            <a href="spartan://mozz.us/" class="address-row reveal">
+              <span class="address-dot" aria-hidden="true"></span>
+              <span class="address-meta">
+                <span class="address-name">mozz.us</span>
+                <span class="address-note">Spartan カプセル</span>
+              </span>
+              <span class="address-url">spartan://mozz.us/</span>
+              <span class="address-open">Open</span>
+            </a>
+
+            <a href="nex://nightfall.city/" class="address-row reveal">
+              <span class="address-dot" aria-hidden="true"></span>
+              <span class="address-meta">
+                <span class="address-name">nightfall.city</span>
+                <span class="address-note">Nex コミュニティ</span>
+              </span>
+              <span class="address-url">nex://nightfall.city/</span>
+              <span class="address-open">Open</span>
+            </a>
+
+            <a href="gopher://gopher.quux.org/" class="address-row reveal">
+              <span class="address-dot" aria-hidden="true"></span>
+              <span class="address-meta">
+                <span class="address-name">Quux.org</span>
+                <span class="address-note">Gopher サーバー</span>
+              </span>
+              <span class="address-url">gopher://gopher.quux.org/</span>
+              <span class="address-open">Open</span>
+            </a>
+          </div>
+        </div>
+      </section>
+      <section class="install-section" id="mini">
+        <div class="container">
+          <h2 class="section-heading reveal">もっと小さく：<span class="accent">tsubu-mini</span></h2>
+          <div class="steps-grid">
+            <div class="step-card reveal">
+              <div>
+                <span class="step-badge">0.1</span>
+                <h3 class="step-title">初代 tsubu、そのまま</h3>
+                <p class="step-body">最初に作った v0.1 を <span class="mono">tsubu-mini</span> として残しています。Gemini・Gopher・Spartan・Nex・Finger だけ、タブも設定もなし。APK は <span class="accent mono">11 KB</span>。通常版と並べてインストールできます。</p>
+              </div>
+              <div class="step-foot">
+                <a href="tsubu-mini.apk" download class="step-btn">tsubu-mini をダウンロード</a>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- Footer -->
+    <div class="container">
+      <footer class="site-footer">
+        <div class="footer-left">
+          <svg class="brand-mark" width="32" height="32" viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="12" cy="12" r="11" fill="#1d2b3a" stroke="#333d49" stroke-width="1"/>
+            <path d="M12 5.4 C15.2 8.4 16 12.2 14.8 15.2 C14.1 17 13.1 18 12 18 C10.9 18 9.9 17 9.2 15.2 C8 12.2 8.8 8.4 12 5.4 Z" fill="#f2d16b"/>
+          </svg>
+          <div>
+            <div class="footer-wordmark">tsubu</div>
+            <p class="footer-tagline">スモールネットに、ちいさな窓を。</p>
+          </div>
+        </div>
+        <div class="footer-right">tsubu v0.16 · 2026</div>
+      </footer>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      var prefersReduced = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+      // 1. Progressive reveal & specimen motion
+      try {
+        if (!prefersReduced && "IntersectionObserver" in window) {
+          document.documentElement.classList.add("js-motion");
+
+          var wordmark = document.getElementById("hero-wordmark");
+          if (wordmark) {
+            requestAnimationFrame(function () {
+              requestAnimationFrame(function () {
+                wordmark.classList.add("is-settled");
+              });
+            });
+          }
+
+          var targets = document.querySelectorAll(".reveal, .dotted-rule, .size-amber-bar");
+          var io = new IntersectionObserver(function (entries) {
+            entries.forEach(function (entry) {
+              if (entry.isIntersecting) {
+                entry.target.classList.add("is-in");
+                io.unobserve(entry.target);
+              }
+            });
+          }, { threshold: 0.12, rootMargin: "0px 0px -30px 0px" });
+
+          targets.forEach(function (el) {
+            io.observe(el);
+          });
+        }
+      } catch (e) {
+        document.documentElement.classList.remove("js-motion");
+      }
+
+      // 2. Subtle twinkling starfield / grain dots
+      try {
+        var canvas = document.getElementById("starfield");
+        if (!canvas || !canvas.getContext) return;
+        var ctx = canvas.getContext("2d");
+        var stars = [];
+        var width = 0;
+        var height = 0;
+        var dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+        function initStars() {
+          width = window.innerWidth;
+          height = window.innerHeight;
+          canvas.width = Math.floor(width * dpr);
+          canvas.height = Math.floor(height * dpr);
+          ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+          var count = width < 600 ? 36 : 64;
+          stars = [];
+          for (var i = 0; i < count; i++) {
+            stars.push({
+              x: Math.random() * width,
+              y: Math.random() * height,
+              r: Math.random() * 1.15 + 0.35,
+              base: Math.random() * 0.35 + 0.12,
+              phase: Math.random() * Math.PI * 2,
+              speed: Math.random() * 0.0007 + 0.0003,
+              warm: Math.random() < 0.28
+            });
+          }
+        }
+
+        function draw(now) {
+          ctx.clearRect(0, 0, width, height);
+          for (var i = 0; i < stars.length; i++) {
+            var s = stars[i];
+            var alpha = prefersReduced
+              ? s.base
+              : s.base + Math.sin(now * s.speed + s.phase) * 0.18;
+            if (alpha < 0.04) alpha = 0.04;
+            ctx.fillStyle = s.warm
+              ? "rgba(242, 209, 107, " + alpha.toFixed(3) + ")"
+              : "rgba(244, 245, 247, " + alpha.toFixed(3) + ")";
+            ctx.beginPath();
+            ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+
+        initStars();
+        draw(0);
+
+        if (!prefersReduced) {
+          var rafId = null;
+          function loop(now) {
+            if (!document.hidden) {
+              draw(now);
+            }
+            rafId = requestAnimationFrame(loop);
+          }
+          rafId = requestAnimationFrame(loop);
+
+          window.addEventListener("resize", function () {
+            initStars();
+            draw(performance.now());
+          });
+        }
+      } catch (e) {
+        // Silently degrade if canvas is unavailable
+      }
+    })();
+  </script>
+</body>
+</html>
