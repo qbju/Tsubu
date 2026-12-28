@@ -7,8 +7,21 @@ import javax.swing.plaf.basic.BasicScrollBarUI;
 
 /** Small hand-drawn widgets so the desktop window looks like the Android app, not like Swing. */
 final class W {
-    static final Color BG = new Color(0x141a22), BAR = new Color(0x10151c), CHIP = new Color(0x1f2733),
-        FG = new Color(0xd9d2c0), DIM = new Color(0x7d8794), AC = new Color(0xf2c46b);
+    static Color BG = new Color(0x141a22), BAR = new Color(0x10151c), CHIP = new Color(0x1f2733),
+        FG = new Color(0xd9d2c0), DIM = new Color(0x7d8794), AC = new Color(0xf2c46b), HOT = new Color(0x2a3442);
+    static final int[] AN = {0xf2c46b, 0x7cb7ff, 0x7ad69a, 0xff8fb3, 0xc3a6ff}, AD = {0xa14f00, 0x1f5fbf, 0x1d7a3e, 0xb0306a, 0x6a3fc0};
+    static final String[] ACN = {"Amber", "Blue", "Green", "Pink", "Violet"};
+    static boolean dark = true;
+
+    /** the same two palettes as the Android app */
+    static void theme(boolean d, int a) {
+        dark = d;
+        a = Math.max(0, Math.min(4, a));
+        if (d) { BG = new Color(0x141a22); BAR = new Color(0x10151c); CHIP = new Color(0x1f2733); FG = new Color(0xd9d2c0); DIM = new Color(0x7d8794); HOT = new Color(0x2a3442); AC = new Color(AN[a]); }
+        else { BG = new Color(0xfbf8f1); BAR = new Color(0xf1ece2); CHIP = new Color(0xe4ded2); FG = new Color(0x2a2a2a); DIM = new Color(0x8a8378); HOT = new Color(0xd8d1c3); AC = new Color(AD[a]); }
+    }
+
+    static String hex(Color c) { return String.format("#%06x", c.getRGB() & 0xffffff); }
     static Font UI = new Font(Font.SANS_SERIF, Font.PLAIN, 14);
     static String SANS = "SansSerif", MONO = "Monospaced";
 
@@ -36,7 +49,7 @@ final class W {
             setBorder(BorderFactory.createEmptyBorder(8, 16, 8, 16));
             setForeground(FG);
             setCaretColor(AC);
-            setSelectionColor(new Color(0x3a4656));
+            setSelectionColor(HOT);
             setSelectedTextColor(FG);
             setFont(UI.deriveFont(15f));
             addFocusListener(new FocusAdapter() { public void focusGained(FocusEvent e) { selectAll(); } });
@@ -64,7 +77,7 @@ final class W {
                 public void mouseExited(MouseEvent e) { hot = false; repaint(); }
             });
         }
-        void live(boolean b) { on = b; setForeground(b ? AC : new Color(0x4a5360)); }
+        void live(boolean b) { on = b; setForeground(b ? AC : DIM.darker()); }
         protected void paintComponent(Graphics g) {
             if (hot && on) { aa(g); g.setColor(CHIP); g.fillOval(1, 1, getWidth() - 2, getHeight() - 2); }
             super.paintComponent(g);
@@ -108,13 +121,13 @@ final class W {
         protected void paintComponent(Graphics g) {
             aa(g);
             int w = getWidth(), h = getHeight();
-            g.setColor(cur ? AC : hot ? new Color(0x2a3442) : CHIP);
+            g.setColor(cur ? AC : hot ? HOT : CHIP);
             g.fillRoundRect(0, 0, w, h, h, h);
             g.setFont(getFont());
             FontMetrics m = g.getFontMetrics();
             g.setColor(cur ? BG : FG);
             g.drawString(s, 14, (h + m.getAscent() - m.getDescent()) / 2);
-            g.setColor(cur ? new Color(0x5a4a20) : DIM);
+            g.setColor(cur ? BG.darker() : DIM);
             g.drawString("\u00d7", w - 20, (h + m.getAscent() - m.getDescent()) / 2);
         }
     }
@@ -137,7 +150,7 @@ final class W {
 
     /** thin dark scrollbar */
     static final class Thin extends BasicScrollBarUI {
-        protected void configureScrollBarColors() { thumbColor = new Color(0x343e4b); trackColor = BG; }
+        protected void configureScrollBarColors() { thumbColor = HOT; trackColor = BG; }
         protected JButton createDecreaseButton(int o) { return zero(); }
         protected JButton createIncreaseButton(int o) { return zero(); }
         static JButton zero() { JButton b = new JButton(); b.setPreferredSize(new Dimension(0, 0)); return b; }
