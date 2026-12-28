@@ -54,6 +54,7 @@ public final class Lib extends Net<String> {
         switch (a[0]) {
             case "fetch": return page(a[1]);
             case "trust": pin(a[1], a[2]); return "OK";
+            case "timedout": return "U\t" + clean(a[1]) + "\nT\tTimed out\n" + gemRec(timedOut(a[1]), a[1], false, null, null);
             case "star": {
                 boolean had = bm.remove(a[1]) != null;
                 if (!had) bm.put(a[1], a.length > 2 ? a[2] : a[1]);

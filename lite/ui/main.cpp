@@ -17,6 +17,7 @@
 #include <sstream>
 #include <cstring>
 #include <cstdlib>
+#include <cstdint>
 #include "libtsubu.h"
 
 static graal_isolate_t *iso;
@@ -203,6 +204,16 @@ static void go(const std::string &u0, bool push) {
         Res *r = new Res{g, u, call("fetch\t" + u), push};
         Fl::awake(done, r);
     }).detach();
+    // nothing after 1 s: blank page; nothing after 5 s: give up and show the timeout page
+    Fl::add_timeout(1.0, [](void *v) { if ((intptr_t)v == gen) { txt->text(""); sty->text(""); view->links.clear(); view->redraw(); } }, (void *)(intptr_t)g);
+    static std::string pendingUrl;
+    pendingUrl = u;
+    Fl::add_timeout(5.0, [](void *v) {
+        if ((intptr_t)v != gen) return;
+        ++gen;
+        load->color(BAR); load->redraw();
+        render(call("timedout\t" + pendingUrl));
+    }, (void *)(intptr_t)g);
 }
 
 static void raw(const std::string &cmd, const std::string &u) {
@@ -221,6 +232,7 @@ static void done(void *p) {
     Res *r = (Res *)p;
     if (r->g != gen) { delete r; return; }
     load->color(BAR); load->redraw();
+    ++gen; // the answer is in: the 1 s and 5 s timers for this load stand down
     auto f = split(r->r.substr(0, r->r.find('\n')), '\t');
     const std::string &k = f[0];
     if (k == "ASK") {
