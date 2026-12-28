@@ -11,8 +11,8 @@ import java.util.*;
 import javax.net.ssl.X509KeyManager;
 
 /** Client certificates (Gemini identities, Misfin sender) kept in ~/.tsubu/ids.p12. Aliases are "id:<host>" or "id:misfin". */
-final class Ids {
-    static final File F = new File(Main.DIR, "ids.p12");
+public final class Ids {
+    static final File DIR = new File(System.getProperty("user.home"), ".tsubu"), F = new File(DIR, "ids.p12");
     static final char[] PW = "tsubu".toCharArray();
     static KeyStore ks;
 
@@ -28,7 +28,7 @@ final class Ids {
     }
 
     static synchronized void save() throws Exception {
-        Main.DIR.mkdirs();
+        DIR.mkdirs();
         try (OutputStream o = new FileOutputStream(F)) { ks().store(o, PW); }
         F.setReadable(false, false); F.setReadable(true, true);
     }
@@ -47,7 +47,7 @@ final class Ids {
     static void delete(String al) throws Exception { ks().deleteEntry(al); save(); }
 
     /** a KeyManager that always offers alias al, or null when there is no such identity */
-    static X509KeyManager km(final String al) {
+    public static X509KeyManager km(final String al) {
         try { if (!ks().isKeyEntry(al)) return null; } catch (Exception e) { return null; }
         return new X509KeyManager() {
             public String[] getClientAliases(String t, Principal[] i) { return new String[]{al}; }
@@ -90,7 +90,7 @@ final class Ids {
         return der(0x18, f.format(d).getBytes());
     }
 
-    static void create(String al, String cn) throws Exception {
+    public static void create(String al, String cn) throws Exception {
         KeyPairGenerator g = KeyPairGenerator.getInstance("EC");
         g.initialize(256);
         KeyPair kp = g.generateKeyPair();
@@ -125,7 +125,7 @@ final class Ids {
     }
 
     /** import a PEM holding a certificate and its private key (PKCS#8, PKCS#1 RSA or SEC1 EC P-256) */
-    static String importPem(String pemText, String al) throws Exception {
+    public static String importPem(String pemText, String al) throws Exception {
         X509Certificate c = (X509Certificate) CertificateFactory.getInstance("X.509").generateCertificate(new ByteArrayInputStream(pem(pemText, "CERTIFICATE")));
         byte[] k = pem(pemText, "PRIVATE KEY"), r = pem(pemText, "RSA PRIVATE KEY"), ec = pem(pemText, "EC PRIVATE KEY");
         if (k == null && r != null) k = der(0x30, hx("020100300d06092a864886f70d0101010500"), der(4, r));

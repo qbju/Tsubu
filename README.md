@@ -11,6 +11,7 @@ Site and download: https://tsubu.surge.sh
 
 - `core/` shared by both apps, pure Java: `t/c/Net.java` (every protocol on the wire, TOFU, Gemstyle lookup; the app answers its prompts) and `t/c/Util.java` (URLs, Gemstyle parsing).
 - `desktop/` tsubu for Linux, Windows and macOS: core + a small Swing window, built into `tsubu.jar` (`./desktop/build.sh`, run with `java -jar`).
+- `lite/` tsubu desktop-lite: the same core compiled by GraalVM native-image into `libtsubu` (`java/t/l/Lib.java` exposes `tsubu_call`), drawn by a small FLTK window (`ui/main.cpp`). No JVM, no AWT: about 35 to 45 MB of memory instead of about 90. Built for Linux, Windows and macOS by `.github/workflows/lite.yml`.
 - `app/` tsubu for Android in plain Java, no AndroidX, no Gradle. One Activity split into layers, each building on the one before:
   - `B.java` shared state, prefs, small helpers, TOFU trust manager
   - `N.java` hooks core's `Net` up to Android (dialogs, prefs, AndroidKeyStore client certs, about: pages)

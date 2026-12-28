@@ -1,0 +1,43 @@
+name: desktop-lite
+# tsubu desktop-lite for Linux, Windows and macOS: libtsubu (native-image) + FLTK window. Builds artifacts only.
+on:
+  push:
+    branches: [main]
+    paths: ['lite/**', 'core/**', 'desktop/src/t/d/Ids.java', 'app/assets/**', '.github/workflows/lite.yml']
+  workflow_dispatch:
+jobs:
+  lite:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-24.04, name: linux-x64 }
+          - { os: windows-2022, name: windows-x64 }
+          - { os: macos-14, name: macos-arm64 }
+    runs-on: ${{ matrix.os }}
+    defaults: { run: { shell: bash } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: graalvm/setup-graalvm@v1
+        with: { java-version: '25', distribution: graalvm-community, github-token: '${{ secrets.GITHUB_TOKEN }}' }
+      - if: runner.os == 'Windows'
+        uses: ilammy/msvc-dev-cmd@v1
+      - if: runner.os == 'Linux'
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq libx11-dev libxft-dev libxinerama-dev libxcursor-dev libxfixes-dev libxrender-dev libfontconfig1-dev libxext-dev
+      - name: FLTK 1.4 (static)
+        run: |
+          git clone -q --depth 1 -b release-1.4.3 https://github.com/fltk/fltk.git fltk-src
+          EXTRA=""
+          [ "$RUNNER_OS" = Linux ] && EXTRA="-DFLTK_BACKEND_WAYLAND=OFF -DFLTK_USE_PANGO=OFF"
+          [ "$RUNNER_OS" = Windows ] && EXTRA="-G NMake\ Makefiles"
+          eval cmake -S fltk-src -B fltk-build $EXTRA -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX="$PWD/fltk" \
+            -DFLTK_BUILD_TEST=OFF -DFLTK_BUILD_EXAMPLES=OFF -DFLTK_BUILD_FLUID=OFF -DFLTK_BUILD_FLTK_OPTIONS=OFF -DFLTK_BUILD_GL=OFF \
+            -DFLTK_USE_SYSTEM_LIBJPEG=OFF -DFLTK_USE_SYSTEM_LIBPNG=OFF -DFLTK_USE_SYSTEM_ZLIB=OFF
+          cmake --build fltk-build --config Release -j 4
+          cmake --install fltk-build --config Release
+      - name: Build
+        run: FLTK_DIR="$PWD/fltk" GRAAL="$JAVA_HOME" ./lite/build.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tsubu-lite-${{ matrix.name }}
+          path: lite/out/bin/

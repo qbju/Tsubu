@@ -7,3 +7,4 @@ out/
 node_modules/
 .zv/
 .surge/
+lite/out/
