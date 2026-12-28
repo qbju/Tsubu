@@ -164,7 +164,7 @@ public class M extends U implements TextView.OnEditorActionListener, View.OnAppl
     public void onClick(View v) {
         if (cur == null || cur.url == null) return;
         if (v == bk) { if (cur.hist.size() > 1) onBackPressed(); }
-        else if (v == fw) { if (!cur.fwd.isEmpty()) { cur.nav = true; go(cur.fwd.remove(cur.fwd.size() - 1)); } }
+        else if (v == fw) { if (!cur.fwd.isEmpty()) { keep(cur); String u = cur.fwd.remove(cur.fwd.size() - 1); if (cached(cur, u)) cur.hist.add(u); else { cur.nav = true; go(u); } } }
         else { if (has("bm", cur.url)) del("bm", cur.url); else put("bm", cur.url, cur.ttl, 9999); upd(); }
     }
 
@@ -309,14 +309,46 @@ public class M extends U implements TextView.OnEditorActionListener, View.OnAppl
         ArrayList<String> h = cur.hist;
         int n = h.size();
         if (n < 2) { super.onBackPressed(); return; }
+        keep(cur);
         cur.fwd.add(h.remove(n - 1));
+        String u = h.get(n - 2);
+        if (cached(cur, u)) return;
+        h.remove(n - 2);
         cur.nav = true;
-        go(h.remove(n - 2));
+        go(u);
+    }
+
+    // pages already seen in a tab come back from memory: going back never re-sends a request (a ?query post stays posted once)
+    void keep(T t) {
+        if (t.url == null || t.body == null || t.to || t.busy) return;
+        if (t == cur) t.y = sv.getScrollY();
+        if (t.pc.put(t.url, new Object[]{t.body, t.raw, t.mime, t.ttl, t.pbg, t.ls, t.y}) == null) t.pk.add(t.url);
+        if (t.pk.size() > 24) t.pc.remove(t.pk.remove(0));
+    }
+
+    boolean cached(T t, String u) {
+        Object[] c = t.pc.get(u);
+        if (c == null) return false;
+        t.gen++;
+        t.busy = false;
+        t.to = false;
+        t.url = u;
+        t.body = (CharSequence) c[0];
+        t.raw = (byte[]) c[1];
+        t.mime = (String) c[2];
+        t.ttl = (String) c[3];
+        t.pbg = (Integer) c[4];
+        t.ls = (Float) c[5];
+        t.y = (Integer) c[6];
+        t.lim = 0;
+        if (t == cur) show(t); else strip();
+        return true;
     }
 
     void go(String u) { load(cur, u, 0); }
 
     void load(final T t, final String u, final int redirs) {
+        keep(t);
         final int g = ++t.gen;
         final String prev = t.url;
         t.url = u;
@@ -334,6 +366,7 @@ public class M extends U implements TextView.OnEditorActionListener, View.OnAppl
                     public void run() {
                         if (g != t.gen) return;
                         t.busy = false;
+                        t.to = false;
                         if (rr == null) { t.nav = false; if (t.body != null) t.url = prev; if (t == cur) { pb.setVisibility(View.INVISIBLE); bar.setText(t.url); } return; }
                         String f = fin[0];
                         if (t.hist.isEmpty() || !t.hist.get(t.hist.size() - 1).equals(f)) t.hist.add(f);
@@ -362,8 +395,9 @@ public class M extends U implements TextView.OnEditorActionListener, View.OnAppl
         tv.postDelayed(new Runnable() {
             public void run() {
                 if (g != t.gen || !t.busy) return;
-                t.gen++;
+                // an answer that turns up later still replaces this page (same gen)
                 t.busy = false;
+                t.to = true;
                 t.nav = false;
                 t.url = u;
                 t.raw = null;

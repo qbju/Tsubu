@@ -59,10 +59,11 @@ abstract class U extends R {
     void menu() {
         final String u = cur.url, ti = cur.ttl;
         final boolean bm = has("bm", u), sb = has("sub", u), gm = u.startsWith("gemini:");
-        final String[] it = {"Bookmarks", "History", sb ? "Unsubscribe" : "Subscribe to this page", "Feeds", "Find in page", "Upload here (Titan)", "Send Misfin mail", "Save page to file", "Share link", "Set as home page", "Settings"};
+        final String[] it = {"Reload", "Bookmarks", "History", sb ? "Unsubscribe" : "Subscribe to this page", "Feeds", "Find in page", "Upload here (Titan)", "Send Misfin mail", "Save page to file", "Share link", "Set as home page", "Settings"};
         new AlertDialog.Builder(this).setItems(it, new android.content.DialogInterface.OnClickListener() {
             public void onClick(android.content.DialogInterface d, int w) {
-                switch (w) {
+                switch (w - 1) {
+                    case -1: cur.nav = true; cur.pc.remove(u); load(cur, u, 0); break;
                     case 0: newTab("about:bookmarks"); break;
                     case 1: newTab("about:history"); break;
                     case 2: if (sb) del("sub", u); else put("sub", u, ti, 9999); break;

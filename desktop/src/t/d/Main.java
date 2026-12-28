@@ -27,7 +27,9 @@ public class Main extends Net<String> {
         String url, title = "New tab", html, bg, mime;
         byte[] raw;
         int y, gen;
-        boolean busy, stale;
+        boolean busy, stale, to;
+        final HashMap<String, Object[]> pc = new HashMap<>();
+        final ArrayList<String> pk = new ArrayList<>();
     }
     final ArrayList<Tab> tabs = new ArrayList<>();
     Tab t;
@@ -267,9 +269,34 @@ public class Main extends Net<String> {
     }
 
     void copy(String s) { Toolkit.getDefaultToolkit().getSystemClipboard().setContents(new java.awt.datatransfer.StringSelection(s == null ? "" : s), null); }
-    void back() { if (!t.back.isEmpty()) { t.fwd.add(cur); load(t, t.back.remove(t.back.size() - 1)); } }
-    void fwd() { if (!t.fwd.isEmpty()) { t.back.add(cur); load(t, t.fwd.remove(t.fwd.size() - 1)); } }
-    void reload() { if (cur != null) load(t, cur); }
+    void back() { if (!t.back.isEmpty()) { keep(t); t.fwd.add(cur); String u = t.back.remove(t.back.size() - 1); if (!cached(t, u)) load(t, u); } }
+    void fwd() { if (!t.fwd.isEmpty()) { keep(t); t.back.add(cur); String u = t.fwd.remove(t.fwd.size() - 1); if (!cached(t, u)) load(t, u); } }
+
+    // pages already seen in a tab come back from memory: back and forward never re-send a request
+    void keep(Tab x) {
+        if (x.url == null || x.html == null || x.to || x.busy) return;
+        if (x == t && sc != null) x.y = sc.getViewport().getViewPosition().y;
+        if (x.pc.put(x.url, new Object[]{x.title, x.html, x.bg, x.mime, x.raw, x.y}) == null) x.pk.add(x.url);
+        if (x.pk.size() > 24) x.pc.remove(x.pk.remove(0));
+    }
+
+    boolean cached(Tab x, String u) {
+        Object[] c = x.pc.get(u);
+        if (c == null) return false;
+        x.gen++;
+        x.busy = false;
+        x.to = false;
+        x.url = u;
+        x.title = (String) c[0];
+        x.html = (String) c[1];
+        x.bg = (String) c[2];
+        x.mime = (String) c[3];
+        x.raw = (byte[]) c[4];
+        x.y = (Integer) c[5];
+        if (x == t) show(x); else strip();
+        return true;
+    }
+    void reload() { if (cur != null) { t.pc.remove(cur); load(t, cur); } }
     void star() {
         if (cur == null || cur.startsWith("about:")) return;
         if (bm.containsKey(cur)) bm.remove(cur); else bm.put(cur, t.title);
@@ -398,6 +425,7 @@ public class Main extends Net<String> {
     }
 
     void load(final Tab x, final String u) {
+        keep(x);
         final int g = ++x.gen;
         x.busy = true;
         if (x == t) { bar.setText(u); lb.busy(true); }
@@ -416,6 +444,7 @@ public class Main extends Net<String> {
             SwingUtilities.invokeLater(() -> {
                 if (g != x.gen) return;
                 x.busy = false;
+                x.to = false;
                 if (page == null) { if (x == t) { lb.busy(false); bar.setText(cur == null ? "" : cur); upd(); } return; }
                 x.url = fin[0];
                 x.title = fin[1] != null ? fin[1] : x.url.replaceFirst("^[a-z]+://", "");
@@ -432,8 +461,9 @@ public class Main extends Net<String> {
         javax.swing.Timer a1 = new javax.swing.Timer(1000, e -> { if (g == x.gen && x.busy && x == t) view.setText(""); });
         javax.swing.Timer a5 = new javax.swing.Timer(5000, e -> {
             if (g != x.gen || !x.busy) return;
-            x.gen++;
+            // an answer that turns up later still replaces this page (same gen)
             x.busy = false;
+            x.to = true;
             x.url = u;
             x.title = "Timed out";
             x.html = gem(timedOut(u), u, false, new String[5], null);
