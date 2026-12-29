@@ -260,9 +260,7 @@ abstract class U extends R {
         root.setBackgroundColor(bg);
         int sbh = getResources().getIdentifier("status_bar_height", "dimen", "android");
         root.setPadding(0, sbh > 0 ? getResources().getDimensionPixelSize(sbh) : 24 * dp, 0, 0);
-        root.setOnApplyWindowInsetsListener(new View.OnApplyWindowInsetsListener() {
-            public WindowInsets onApplyWindowInsets(View v, WindowInsets i) { v.setPadding(0, i.getSystemWindowInsetTop(), 0, i.getSystemWindowInsetBottom()); return i.consumeSystemWindowInsets(); }
-        });
+        root.setOnApplyWindowInsetsListener((View.OnApplyWindowInsetsListener) this);
         LinearLayout hd = new LinearLayout(this);
         hd.setGravity(android.view.Gravity.CENTER_VERTICAL);
         hd.setPadding(4 * dp, 8 * dp, 0, 8 * dp);
@@ -271,7 +269,7 @@ abstract class U extends R {
         x.setTextSize(26);
         x.setTextColor(ac);
         x.setGravity(android.view.Gravity.CENTER);
-        x.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { dl.dismiss(); } });
+        tag(x, "@x");
         hd.addView(x, new LinearLayout.LayoutParams(48 * dp, 48 * dp));
         TextView ht = new TextView(this);
         ht.setText("Settings");
@@ -286,9 +284,11 @@ abstract class U extends R {
         l.setPadding(20 * dp, 0, 20 * dp, 40 * dp);
         sc.addView(l);
         root.addView(sc, new LinearLayout.LayoutParams(-1, 0, 1));
+        sed = ed;
+        sdl = dl;
         sec(l, "DISPLAY");
         final TextView fl = lab(l, "Font size: " + sp.getInt("fs", 16));
-        final TextView pv = new TextView(this);
+        final TextView pv = spv = new TextView(this);
         android.widget.SeekBar sb = new android.widget.SeekBar(this);
         sb.setMax(16);
         sb.setProgress(sp.getInt("fs", 16) - 10);
@@ -301,59 +301,17 @@ abstract class U extends R {
         pv.setText("The quick brown fox — スモールネット");
         pv.setTextSize(sp.getInt("fs", 16));
         pv.setTextColor(fg);
-        l.addView(pv);
-        lab(l, "Font");
-        final LinearLayout r0 = new LinearLayout(this);
-        l.addView(r0);
         pv.setTypeface(face(sp.getInt("ff", 0)));
-        String[] ffn = {"Default", "Serif", "Mono"};
-        for (int i = 0; i < 3; i++) {
-            final int k = i;
-            opt(r0, ffn[i], sp.getInt("ff", 0) == i).setOnClickListener(new View.OnClickListener() { public void onClick(View v) {
-                ed.putInt("ff", k);
-                pv.setTypeface(face(k));
-                for (int j = 0; j < 3; j++) { TextView c = (TextView) r0.getChildAt(j); c.setTextColor(j == k ? bg : fg); c.setBackground(rnd(j == k ? ac : chip, 14)); }
-            } });
-        }
-        lab(l, "Theme");
-        final LinearLayout r1 = new LinearLayout(this);
-        l.addView(r1);
-        String[] tn = {"Auto", "Light", "Dark"};
-        for (int i = 0; i < 3; i++) {
-            final int k = i;
-            opt(r1, tn[i], sp.getInt("th", 0) == i).setOnClickListener(new View.OnClickListener() { public void onClick(View v) {
-                ed.putInt("th", k);
-                for (int j = 0; j < 3; j++) { TextView c = (TextView) r1.getChildAt(j); c.setTextColor(j == k ? bg : fg); c.setBackground(rnd(j == k ? ac : chip, 14)); }
-            } });
-        }
-        lab(l, "Accent colour");
-        final LinearLayout r2 = new LinearLayout(this);
-        l.addView(r2);
-        for (int i = 0; i < 5; i++) {
-            final int k = i;
-            TextView c = opt(r2, "●", sp.getInt("ac", 0) == i);
-            c.setTextColor(nt ? AN[i] : AD[i]);
-            c.setOnClickListener(new View.OnClickListener() { public void onClick(View v) {
-                ed.putInt("ac", k);
-                for (int j = 0; j < 5; j++) r2.getChildAt(j).setBackground(rnd(j == k ? fg : chip, 14));
-            } });
-        }
+        l.addView(pv);
+        choose(l, "Font", "ff", "Default", "Serif", "Mono");
+        choose(l, "Theme", "th", "Auto", "Light", "Dark");
+        choose(l, "Accent colour", "ac", "●", "●", "●", "●", "●");
         final android.widget.CheckBox gs = new android.widget.CheckBox(this);
         gs.setText("Use Gemstyle (capsule colours & fonts)");
         gs.setTextColor(fg);
         gs.setChecked(sp.getBoolean("gs", true));
         l.addView(gs);
-        lab(l, "Fetch Gemstyle");
-        final LinearLayout r3 = new LinearLayout(this);
-        l.addView(r3);
-        String[] gn = {"Only when declared", "Also look for it"};
-        for (int i = 0; i < 2; i++) {
-            final int k = i;
-            opt(r3, gn[i], sp.getInt("gsm", 0) == i).setOnClickListener(new View.OnClickListener() { public void onClick(View v) {
-                ed.putInt("gsm", k);
-                for (int j = 0; j < 2; j++) { TextView c = (TextView) r3.getChildAt(j); c.setTextColor(j == k ? bg : fg); c.setBackground(rnd(j == k ? ac : chip, 14)); }
-            } });
-        }
+        choose(l, "Fetch Gemstyle", "gsm", "Only when declared", "Also look for it");
         sec(l, "HOME PAGE");
         final EditText hp = new EditText(this);
         hp.setSingleLine();
@@ -362,12 +320,12 @@ abstract class U extends R {
         hp.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
         l.addView(hp);
         sec(l, "CERTIFICATES & IDENTITIES");
-        act(l, "Known server certificates (TOFU)…", new View.OnClickListener() { public void onClick(View v) { pins(); } });
-        act(l, "Client identities…", new View.OnClickListener() { public void onClick(View v) { ids(); } });
-        act(l, "Import identity (PEM)…", new View.OnClickListener() { public void onClick(View v) { startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"), 2); } });
+        act(l, "Known server certificates (TOFU)…", "@pins");
+        act(l, "Client identities…", "@ids");
+        act(l, "Import identity (PEM)…", "@pem");
         sec(l, "DATA");
-        act(l, "Bookmarks", new View.OnClickListener() { public void onClick(View v) { dl.dismiss(); go("about:bookmarks"); } });
-        act(l, "Clear history", new View.OnClickListener() { public void onClick(View v) { sp.edit().remove("hi").apply(); ((TextView) v).setText("History cleared ✓"); } });
+        act(l, "Bookmarks", "@bm");
+        act(l, "Clear history", "@hi");
         sec(l, "ABOUT");
         String vn = "";
         try { vn = getPackageManager().getPackageInfo(getPackageName(), 0).versionName; } catch (Exception e) { }
@@ -386,6 +344,47 @@ abstract class U extends R {
             }
         });
         dl.show();
+    }
+
+    // settings: every button goes to the activity's onClick, the tag says which
+    android.content.SharedPreferences.Editor sed;
+    android.app.Dialog sdl;
+    TextView spv;
+
+    void choose(LinearLayout l, String title, String key, String... names) {
+        lab(l, title);
+        LinearLayout r = new LinearLayout(this);
+        l.addView(r);
+        for (int i = 0; i < names.length; i++) {
+            TextView c = opt(r, names[i], sp.getInt(key, 0) == i);
+            if (key.equals("ac")) c.setTextColor(nt ? AN[i] : AD[i]);
+            tag(c, key + i);
+        }
+    }
+
+    /** a settings button was pressed: true when it was one */
+    boolean pick(View v) {
+        if (!(v.getTag() instanceof String)) return false;
+        String t = (String) v.getTag();
+        if (t.equals("@x")) sdl.dismiss();
+        else if (t.equals("@pins")) pins();
+        else if (t.equals("@ids")) ids();
+        else if (t.equals("@pem")) startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"), 2);
+        else if (t.equals("@bm")) { sdl.dismiss(); go("about:bookmarks"); }
+        else if (t.equals("@hi")) { sp.edit().remove("hi").apply(); ((TextView) v).setText("History cleared ✓"); }
+        else {
+            int n = t.length() - 1, k = t.charAt(n) - '0';
+            String key = t.substring(0, n);
+            sed.putInt(key, k);
+            if (key.equals("ff")) spv.setTypeface(face(k));
+            android.view.ViewGroup r = (android.view.ViewGroup) v.getParent();
+            for (int j = 0; j < r.getChildCount(); j++) {
+                TextView c = (TextView) r.getChildAt(j);
+                if (key.equals("ac")) c.setBackground(rnd(j == k ? fg : chip, 14));
+                else { c.setTextColor(j == k ? bg : fg); c.setBackground(rnd(j == k ? ac : chip, 14)); }
+            }
+        }
+        return true;
     }
 
     String look() { return sp.getInt("ff", 0) + " " + sp.getInt("fs", 16) + " " + sp.getInt("th", 0) + " " + sp.getInt("ac", 0) + " " + sp.getBoolean("gs", true) + " " + sp.getInt("gsm", 0); }

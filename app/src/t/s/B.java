@@ -177,13 +177,15 @@ abstract class B extends Activity {
         return v;
     }
 
-    TextView act(LinearLayout l, String t, View.OnClickListener c) {
+    void act(LinearLayout l, String t, String tg) {
         TextView v = lab(l, t);
         v.setTextSize(16);
         v.setPadding(0, 12 * dp, 0, 12 * dp);
-        v.setOnClickListener(c);
-        return v;
+        tag(v, tg);
     }
+
+    /** the activity's onClick handles it; the tag says what was pressed */
+    void tag(View v, Object t) { v.setTag(t); v.setOnClickListener((View.OnClickListener) this); }
 
 
 

@@ -224,6 +224,7 @@ public class M extends U implements TextView.OnEditorActionListener, View.OnAppl
 
     @Override
     public boolean onLongClick(View v) {
+        if (v.getTag() instanceof T) { close((T) v.getTag()); return true; }
         if (!(tv.getText() instanceof Spanned)) return false;
         int o = tv.getOffsetForPosition(tx, ty);
         L[] s = ((Spanned) tv.getText()).getSpans(o, o, L.class);
@@ -242,6 +243,11 @@ public class M extends U implements TextView.OnEditorActionListener, View.OnAppl
     }
 
     public void onClick(View v) {
+        Object tg = v.getTag();
+        if (tg instanceof T) { sw((T) tg); return; }
+        if ("@new".equals(tg)) { if (cur != null) cur.y = sv.getScrollY(); newTab(sp.getString("home", "about:home")); return; }
+        if ("@menu".equals(tg)) { menu(); return; }
+        if (pick(v)) return;
         if (cur == null || cur.url == null) return;
         if (v == bk) { if (cur.hist.size() > 1 || offHist()) onBackPressed(); }
         else if (v == fw) { if (!cur.fwd.isEmpty()) { keep(cur); String u = cur.fwd.remove(cur.fwd.size() - 1); if (cached(cur, u)) cur.hist.add(u); else { cur.nav = true; go(u); } } }
@@ -302,7 +308,7 @@ public class M extends U implements TextView.OnEditorActionListener, View.OnAppl
         sv.setBackgroundColor(t.pbg);
         tv.setLineSpacing(0, t.ls > 0 ? 1.15f * t.ls : 1.15f);
         if (t.lim < 12000) t.lim = 12000;
-        if (t.irc != null) { t.lim = t.body.length(); sv.post(new Runnable() { public void run() { sv.fullScroll(View.FOCUS_DOWN); } }); }
+        if (t.irc != null) { t.lim = t.body.length(); sv.post(toEnd); }
         t.lim = cut(t.body, t.lim);
         tv.setText(t.body.length() > t.lim ? t.body.subSequence(0, t.lim) : t.body);
         pb.setVisibility(t.busy ? View.VISIBLE : View.INVISIBLE);
@@ -327,9 +333,9 @@ public class M extends U implements TextView.OnEditorActionListener, View.OnAppl
             c.setTextColor(t == cur ? bg : fg);
             c.setBackground(rnd(t == cur ? ac : chip, 14));
             c.setPadding(12 * dp, 6 * dp, 12 * dp, 6 * dp);
-            c.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { sw(t); } });
+            tag(c, t);
             if (t == cur) { final View cv = c; hs.post(new Runnable() { public void run() { hs.smoothScrollTo(Math.max(0, cv.getLeft() - 40 * dp), 0); } }); }
-            c.setOnLongClickListener(new View.OnLongClickListener() { public boolean onLongClick(View v) { close(t); return true; } });
+            c.setOnLongClickListener(this);
             add(c);
         }
         TextView p = new TextView(this);
@@ -337,14 +343,14 @@ public class M extends U implements TextView.OnEditorActionListener, View.OnAppl
         p.setTextSize(15);
         p.setTextColor(ac);
         p.setPadding(12 * dp, 4 * dp, 12 * dp, 4 * dp);
-        p.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { if (cur != null) cur.y = sv.getScrollY(); newTab(sp.getString("home", "about:home")); } });
+        tag(p, "@new");
         add(p);
         TextView g = new TextView(this);
         g.setText("⋯");
         g.setTextSize(15);
         g.setTextColor(ac);
         g.setPadding(8 * dp, 4 * dp, 12 * dp, 4 * dp);
-        g.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { menu(); } });
+        tag(g, "@menu");
         add(g);
     }
 
@@ -439,6 +445,8 @@ public class M extends U implements TextView.OnEditorActionListener, View.OnAppl
     void go(String u) { load(cur, u, 0); }
 
     /** an IRC channel lives in its tab: the page is the chat log, the box under it sends */
+    final Runnable toEnd = new Runnable() { public void run() { sv.fullScroll(View.FOCUS_DOWN); } };
+
     void irc(final T t, String u) {
         t.gen++;
         t.busy = false;
@@ -481,7 +489,7 @@ public class M extends U implements TextView.OnEditorActionListener, View.OnAppl
                     boolean end = sv.getScrollY() + sv.getHeight() + 80 * dp >= tv.getHeight();
                     tv.append(s);
                     t.lim = b.length();
-                    if (end) sv.post(new Runnable() { public void run() { sv.fullScroll(View.FOCUS_DOWN); } });
+                    if (end) sv.post(toEnd);
                 } });
             }
         };
