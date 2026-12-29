@@ -61,24 +61,7 @@ abstract class U extends R {
         final String u = cur.url, ti = cur.ttl;
         final boolean bm = has("bm", Net.clean(u)), sb = has("sub", Net.clean(u)), gm = u.startsWith("gemini:");
         final String[] it = {"Reload", "Bookmarks", "History", sb ? "Unsubscribe" : "Subscribe to this page", "Feeds", "Find in page", "Upload here (Titan)", "Send Misfin mail", "Save page to file", "Share link", "Set as home page", "Settings"};
-        new AlertDialog.Builder(this).setItems(it, new android.content.DialogInterface.OnClickListener() {
-            public void onClick(android.content.DialogInterface d, int w) {
-                switch (w - 1) {
-                    case -1: cur.nav = true; cur.pc.remove(u); go(u); break;
-                    case 0: newTab("about:bookmarks"); break;
-                    case 1: newTab("about:history"); break;
-                    case 2: if (sb) del("sub", Net.clean(u)); else put("sub", Net.clean(u), Net.SECRET.contains(u) ? null : ti, 9999); break;
-                    case 3: newTab("about:feeds"); break;
-                    case 4: find(); break;
-                    case 5: if (gm) titan("titan" + u.substring(6)); break;
-                    case 6: go("misfin://"); break;
-                    case 7: save(); break;
-                    case 8: startActivity(Intent.createChooser(new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, u), null)); break;
-                    case 9: sp.edit().putString("home", Net.clean(u)).apply(); break;
-                    default: settings();
-                }
-            }
-        }).show();
+        new AlertDialog.Builder(this).setItems(it, new D(this, 1, u, ti, sb, gm)).show();
     }
 
     static Typeface face(int i) { return i == 1 ? Typeface.SERIF : i == 2 ? Typeface.MONOSPACE : Typeface.DEFAULT; }
@@ -92,97 +75,65 @@ abstract class U extends R {
         d.getWindow().setGravity(android.view.Gravity.BOTTOM);
         d.getWindow().clearFlags(android.view.WindowManager.LayoutParams.FLAG_DIM_BEHIND);
         d.show();
-        d.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(new View.OnClickListener() {
-            public void onClick(View v) {
-                String q = low(e.getText().toString());
-                if (q.length() == 0 || !(cur.body instanceof android.text.Spannable)) return;
-                if (!q.equals(fq)) fi = -1;
-                fq = q;
-                String t = low(cur.body.toString());
-                int i = t.indexOf(q, fi + 1);
-                if (i < 0) i = t.indexOf(q);
-                if (i < 0) { d.setTitle("Not found"); return; }
-                d.setTitle(null);
-                fi = i;
-                ((android.text.Spannable) cur.body).setSpan(hl, i, i + q.length(), 33);
-                tv.setText(cur.body);
-                cur.lim = cur.body.length();
-                final int o = i;
-                tv.post(new Runnable() { public void run() { if (tv.getLayout() != null) sv.smoothScrollTo(0, Math.max(0, tv.getLayout().getLineTop(tv.getLayout().getLineForOffset(o)) - 80 * dp)); } });
-            }
-        });
+        d.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(new D(this, 2, e, d));
     }
 
     // ---- titan upload (text) ----
-    void titan(final String u) {
-        runOnUiThread(new Runnable() { public void run() {
-            LinearLayout l = new LinearLayout(U.this);
-            l.setOrientation(LinearLayout.VERTICAL);
-            l.setPadding(20 * dp, 0, 20 * dp, 0);
-            final EditText tx = new EditText(U.this);
-            tx.setHint("text/plain content");
-            tx.setMinLines(5);
-            tx.setGravity(android.view.Gravity.TOP);
-            final EditText tk = new EditText(U.this);
-            tk.setSingleLine();
-            tk.setHint("token (optional)");
-            l.addView(tx);
-            l.addView(tk);
-            int q = u.indexOf(';');
-            final String base = q < 0 ? u : u.substring(0, q);
-            new AlertDialog.Builder(U.this).setTitle(base).setView(l).setPositiveButton("Upload", new android.content.DialogInterface.OnClickListener() {
-                public void onClick(android.content.DialogInterface d, int w) {
-                    try {
-                        net.tdata = tx.getText().toString().getBytes("UTF-8");
-                        String t = tk.getText().toString().trim();
-                        go(base + ";mime=text/plain;size=" + net.tdata.length + (t.length() > 0 ? ";token=" + enc(t) : ""));
-                    } catch (Exception e) { }
-                }
-            }).setNegativeButton("Cancel", null).show();
-        } });
+    void titan(String u) { runOnUiThread(new D(this, 30, u)); }
+
+    void titanUi(String u) {
+        LinearLayout l = new LinearLayout(this);
+        l.setOrientation(LinearLayout.VERTICAL);
+        l.setPadding(20 * dp, 0, 20 * dp, 0);
+        EditText tx = new EditText(this);
+        tx.setHint("text/plain content");
+        tx.setMinLines(5);
+        tx.setGravity(android.view.Gravity.TOP);
+        EditText tk = new EditText(this);
+        tk.setSingleLine();
+        tk.setHint("token (optional)");
+        l.addView(tx);
+        l.addView(tk);
+        int q = u.indexOf(';');
+        String base = q < 0 ? u : u.substring(0, q);
+        new AlertDialog.Builder(this).setTitle(base).setView(l).setPositiveButton("Upload", new D(this, 3, tx, tk, base)).setNegativeButton("Cancel", null).show();
     }
 
     // ---- client certificates (identities) in AndroidKeyStore ----
-    void newId(final String host, final String u, final String meta) {
-        runOnUiThread(new Runnable() { public void run() {
-            final EditText e = new EditText(U.this);
-            e.setSingleLine();
-            e.setHint("name (CN)");
-            new AlertDialog.Builder(U.this).setTitle("Certificate requested").setMessage(meta + "\n\nCreate an identity for " + host + "?").setView(e)
-                .setPositiveButton("Create", new android.content.DialogInterface.OnClickListener() {
-                    public void onClick(android.content.DialogInterface d, int w) {
-                        try {
-                            String n = e.getText().toString().trim();
-                            java.util.Calendar c = java.util.Calendar.getInstance();
-                            c.add(java.util.Calendar.YEAR, 20);
-                            java.security.KeyPairGenerator g = java.security.KeyPairGenerator.getInstance("EC", "AndroidKeyStore");
-                            g.initialize(new android.security.keystore.KeyGenParameterSpec.Builder("id:" + host, android.security.keystore.KeyProperties.PURPOSE_SIGN)
-                                .setDigests("NONE", "SHA-256", "SHA-384", "SHA-512")
-                                .setCertificateSubject(new javax.security.auth.x500.X500Principal("CN=" + (n.length() > 0 ? n.replaceAll("[,=+<>#;\"\\\\]", "") : "tsubu")))
-                                .setCertificateNotAfter(c.getTime()).build());
-                            g.generateKeyPair();
-                            go(u);
-                        } catch (Exception x) { tv.setText("Error: " + x); }
-                    }
-                }).setNegativeButton("Cancel", null).show();
-        } });
+    void newId(String host, String u, String meta) { runOnUiThread(new D(this, 40, host, u, meta)); }
+
+    void newIdUi(String host, String u, String meta) {
+        EditText e = new EditText(this);
+        e.setSingleLine();
+        e.setHint("name (CN)");
+        new AlertDialog.Builder(this).setTitle("Certificate requested").setMessage(meta + "\n\nCreate an identity for " + host + "?").setView(e)
+            .setPositiveButton("Create", new D(this, 4, e, host, u)).setNegativeButton("Cancel", null).show();
+    }
+
+    void createId(EditText e, String host, String u) {
+        try {
+            String n = e.getText().toString().trim();
+            java.util.Calendar c = java.util.Calendar.getInstance();
+            c.add(java.util.Calendar.YEAR, 20);
+            java.security.KeyPairGenerator g = java.security.KeyPairGenerator.getInstance("EC", "AndroidKeyStore");
+            g.initialize(new android.security.keystore.KeyGenParameterSpec.Builder("id:" + host, android.security.keystore.KeyProperties.PURPOSE_SIGN)
+                .setDigests("NONE", "SHA-256", "SHA-384", "SHA-512")
+                .setCertificateSubject(new javax.security.auth.x500.X500Principal("CN=" + (n.length() > 0 ? n.replaceAll("[,=+<>#;\"\\\\]", "") : "tsubu")))
+                .setCertificateNotAfter(c.getTime()).build());
+            g.generateKeyPair();
+            go(u);
+        } catch (Exception x) { tv.setText("Error: " + x); }
     }
 
     void ids() {
         final ArrayList<String> a = new ArrayList<>();
         try { for (java.util.Enumeration<String> e = ks().aliases(); e.hasMoreElements(); ) { String x = e.nextElement(); if (x.startsWith("id:")) a.add(x.substring(3)); } } catch (Exception e) { }
         final String[] it = a.toArray(new String[0]);
-        new AlertDialog.Builder(this).setTitle(it.length == 0 ? "No identities yet" : "Tap to delete an identity").setItems(it, new android.content.DialogInterface.OnClickListener() {
-            public void onClick(android.content.DialogInterface d, final int w) {
-                confirm("Delete the identity for " + it[w] + "? The key cannot be recovered.", new Runnable() { public void run() { try { ks().deleteEntry("id:" + it[w]); } catch (Exception e) { } } });
-            }
-        }).setNegativeButton("Close", null).show();
+        new AlertDialog.Builder(this).setTitle(it.length == 0 ? "No identities yet" : "Tap to delete an identity").setItems(it, new D(this, 5, (Object) it)).setNegativeButton("Close", null).show();
     }
 
-    void confirm(String msg, final Runnable yes) {
-        new AlertDialog.Builder(this).setMessage(msg).setPositiveButton("OK", new android.content.DialogInterface.OnClickListener() {
-            public void onClick(android.content.DialogInterface d, int w) { yes.run(); }
-        }).setNegativeButton("Cancel", null).show();
+    void confirm(String msg, Runnable yes) {
+        new AlertDialog.Builder(this).setMessage(msg).setPositiveButton("OK", new D(this, 7, yes)).setNegativeButton("Cancel", null).show();
     }
 
     void img(final L l) {
@@ -221,15 +172,15 @@ abstract class U extends R {
         } catch (Exception e) { tv.setText("Error: " + e); }
     }
 
-    void importPem(final String pem) {
-        final EditText e = new EditText(this);
+    void importPem(String pem) {
+        EditText e = new EditText(this);
         e.setSingleLine();
         e.setText("misfin");
         new AlertDialog.Builder(this).setTitle("Import identity").setMessage("Use it for which host? (\"misfin\" = sender for Misfin mail)").setView(e)
-            .setPositiveButton("Import", new android.content.DialogInterface.OnClickListener() {
-                public void onClick(android.content.DialogInterface d, int w) {
-                    final String al = "id:" + e.getText().toString().trim();
-                    final Runnable doImport = new Runnable() { public void run() {
+            .setPositiveButton("Import", new D(this, 8, e, pem)).setNegativeButton("Cancel", null).show();
+    }
+
+    void importNow(String al, String pem) {
                     try {
                         X509Certificate c = (X509Certificate) java.security.cert.CertificateFactory.getInstance("X.509").generateCertificate(new java.io.ByteArrayInputStream(pem(pem, "CERTIFICATE")));
                         String alg = c.getPublicKey().getAlgorithm();
@@ -242,13 +193,6 @@ abstract class U extends R {
                                 .setDigests("NONE", "SHA-256", "SHA-384", "SHA-512").setSignaturePaddings("PKCS1").build());
                         tv.setText("Imported identity: " + c.getSubjectX500Principal().getName());
                     } catch (Exception x) { tv.setText("Import failed: " + x); }
-                    } };
-                    boolean has = false;
-                    try { has = ks().containsAlias(al); } catch (Exception x) { }
-                    if (has) confirm("Replace the existing identity? The old key cannot be recovered.", doImport);
-                    else doImport.run();
-                }
-            }).setNegativeButton("Cancel", null).show();
     }
 
     void settings() {
@@ -395,86 +339,147 @@ abstract class U extends R {
             if (e.getKey().indexOf(':') > 0 && e.getValue() instanceof String && ((String) e.getValue()).length() == 64) k.add(e.getKey());
         java.util.Collections.sort(k);
         final String[] a = k.toArray(new String[0]);
-        new AlertDialog.Builder(this).setTitle("Tap to forget a certificate").setItems(a, new android.content.DialogInterface.OnClickListener() {
-            public void onClick(android.content.DialogInterface d, int w) { sp.edit().remove(a[w]).apply(); }
-        }).setNeutralButton("Forget all", new android.content.DialogInterface.OnClickListener() {
-            public void onClick(android.content.DialogInterface d, int w) { android.content.SharedPreferences.Editor e = sp.edit(); for (String x : a) e.remove(x); e.apply(); }
-        }).setNegativeButton("Close", null).show();
+        new AlertDialog.Builder(this).setTitle("Tap to forget a certificate").setItems(a, new D(this, 10, (Object) a)).setNeutralButton("Forget all", new D(this, 11, (Object) a)).setNegativeButton("Close", null).show();
     }
 
     AlertDialog askDl;
 
-    void ask(final String prompt, final String base, final boolean secret, final boolean spartan) {
-        runOnUiThread(new Runnable() {
-            public void run() {
-                final T at = cur;
-                final EditText e = new EditText(U.this);
-                e.setSingleLine();
-                e.setImeOptions(EditorInfo.IME_ACTION_GO);
-                if (secret) e.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
-                final AlertDialog[] dl = {null};
-                final Runnable ok = new Runnable() {
-                    public void run() {
-                        dl[0].dismiss();
-                        // the prompt belongs to the tab that asked; answer there even if another tab is in front
-                        if (at != cur && tabs.contains(at)) show(at);
-                        String q = enc(e.getText().toString());
-                        int i = base.indexOf('?');
-                        String b = i < 0 ? base : base.substring(0, i);
-                        int k = b.indexOf("%09");
-                        if (!spartan && b.startsWith("gopher") && k > 0) b = b.substring(0, k);
-                        String to = !spartan && b.startsWith("gopher") ? b + "%09" + q : b + "?" + q;
-                        if (secret) Net.SECRET.add(to);
-                        go(to);
-                    }
-                };
-                e.setOnEditorActionListener(new TextView.OnEditorActionListener() {
-                    public boolean onEditorAction(TextView v, int a, KeyEvent k) { ok.run(); return true; }
-                });
-                dl[0] = new AlertDialog.Builder(U.this).setMessage(prompt).setView(e)
-                    .setPositiveButton("OK", new android.content.DialogInterface.OnClickListener() {
-                        public void onClick(android.content.DialogInterface d, int w) { ok.run(); }
-                    }).setNegativeButton("Cancel", null).create();
-                dl[0].getWindow().setSoftInputMode(5);
-                askDl = dl[0];
-                dl[0].show();
-                e.requestFocus();
-            }
-        });
+    void ask(String prompt, String base, boolean secret, boolean spartan) { runOnUiThread(new D(this, 120, prompt, base, secret, spartan)); }
+
+    void askUi(String prompt, String base, boolean secret, boolean spartan) {
+        EditText e = new EditText(this);
+        e.setSingleLine();
+        e.setImeOptions(EditorInfo.IME_ACTION_GO);
+        if (secret) e.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        AlertDialog[] dl = {null};
+        D ok = new D(this, 12, dl, cur, e, base, secret, spartan);
+        e.setOnEditorActionListener(ok);
+        dl[0] = new AlertDialog.Builder(this).setMessage(prompt).setView(e).setPositiveButton("OK", ok).setNegativeButton("Cancel", null).create();
+        dl[0].getWindow().setSoftInputMode(5);
+        askDl = dl[0];
+        dl[0].show();
+        e.requestFocus();
+    }
+
+    void answer(AlertDialog dl, T at, EditText e, String base, boolean secret, boolean spartan) {
+        dl.dismiss();
+        // the prompt belongs to the tab that asked; answer there even if another tab is in front
+        if (at != cur && tabs.contains(at)) show(at);
+        String q = enc(e.getText().toString());
+        int i = base.indexOf('?');
+        String b = i < 0 ? base : base.substring(0, i);
+        int k = b.indexOf("%09");
+        if (!spartan && b.startsWith("gopher") && k > 0) b = b.substring(0, k);
+        String to = !spartan && b.startsWith("gopher") ? b + "%09" + q : b + "?" + q;
+        if (secret) Net.SECRET.add(to);
+        go(to);
     }
 
     // Gopher+ +ASK form
-    void gform(final String blk, final String u) {
-        runOnUiThread(new Runnable() { public void run() {
-            LinearLayout l = new LinearLayout(U.this);
-            l.setOrientation(LinearLayout.VERTICAL);
-            l.setPadding(20 * dp, 0, 20 * dp, 0);
-            final ArrayList<EditText> fs = new ArrayList<>();
-            for (String x : blk.split("\n")) {
-                if (x.startsWith("+")) break;
-                x = x.trim();
-                int c = x.indexOf(':');
-                if (c < 0) continue;
-                String kind = x.substring(0, c);
-                String[] q = x.substring(c + 1).trim().split("\t");
-                if (!kind.startsWith("Ask") && !kind.equals("Choose") && !kind.equals("Select")) continue;
-                TextView pr = new TextView(U.this);
-                pr.setText(q[0]);
-                l.addView(pr);
-                EditText e = new EditText(U.this);
-                if (kind.equals("AskP")) e.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
-                if (q.length > 1) { e.setText(q[1]); if (kind.equals("Choose")) { StringBuilder h = new StringBuilder(); for (int i = 1; i < q.length; i++) h.append(i > 1 ? " / " : "").append(q[i]); pr.append("  (" + h + ")"); } }
-                l.addView(e);
-                fs.add(e);
-            }
-            new AlertDialog.Builder(U.this).setTitle("Gopher+ form").setView(l).setPositiveButton("Send", new android.content.DialogInterface.OnClickListener() {
-                public void onClick(android.content.DialogInterface d, int w) {
-                    StringBuilder b = new StringBuilder();
-                    for (EditText e : fs) b.append(e.getText().toString().replace("\n", " ")).append("\r\n");
-                    net.gask = b.toString();
-                    go(u);
+    void gform(String blk, String u) { runOnUiThread(new D(this, 130, blk, u)); }
+
+    void gformUi(String blk, String u) {
+        LinearLayout l = new LinearLayout(this);
+        l.setOrientation(LinearLayout.VERTICAL);
+        l.setPadding(20 * dp, 0, 20 * dp, 0);
+        final ArrayList<EditText> fs = new ArrayList<>();
+        for (String x : blk.split("\n")) {
+            if (x.startsWith("+")) break;
+            x = x.trim();
+            int c = x.indexOf(':');
+            if (c < 0) continue;
+            String kind = x.substring(0, c);
+            String[] q = x.substring(c + 1).trim().split("\t");
+            if (!kind.startsWith("Ask") && !kind.equals("Choose") && !kind.equals("Select")) continue;
+            TextView pr = new TextView(this);
+            pr.setText(q[0]);
+            l.addView(pr);
+            EditText e = new EditText(this);
+            if (kind.equals("AskP")) e.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
+            if (q.length > 1) { e.setText(q[1]); if (kind.equals("Choose")) { StringBuilder h = new StringBuilder(); for (int i = 1; i < q.length; i++) h.append(i > 1 ? " / " : "").append(q[i]); pr.append("  (" + h + ")"); } }
+            l.addView(e);
+            fs.add(e);
+        }
+        new AlertDialog.Builder(this).setTitle("Gopher+ form").setView(l).setPositiveButton("Send", new D(this, 13, fs, u)).setNegativeButton("Cancel", null).show();
+    }
+
+    @SuppressWarnings("unchecked")
+    void dlg(int k, Object[] a, int w) {
+        switch (k) {
+            case 1: {
+                String u = (String) a[0], ti = (String) a[1];
+                boolean sb = (Boolean) a[2], gm = (Boolean) a[3];
+                switch (w - 1) {
+                    case -1: cur.nav = true; cur.pc.remove(u); go(u); break;
+                    case 0: newTab("about:bookmarks"); break;
+                    case 1: newTab("about:history"); break;
+                    case 2: if (sb) del("sub", Net.clean(u)); else put("sub", Net.clean(u), Net.SECRET.contains(u) ? null : ti, 9999); break;
+                    case 3: newTab("about:feeds"); break;
+                    case 4: find(); break;
+                    case 5: if (gm) titan("titan" + u.substring(6)); break;
+                    case 6: go("misfin://"); break;
+                    case 7: save(); break;
+                    case 8: startActivity(Intent.createChooser(new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, u), null)); break;
+                    case 9: sp.edit().putString("home", Net.clean(u)).apply(); break;
+                    default: settings();
                 }
-            }).setNegativeButton("Cancel", null).show();
-        } });
+                return;
+            }
+            case 2: {
+                EditText e = (EditText) a[0];
+                AlertDialog d = (AlertDialog) a[1];
+                String q = low(e.getText().toString());
+                if (q.length() == 0 || !(cur.body instanceof android.text.Spannable)) return;
+                if (!q.equals(fq)) fi = -1;
+                fq = q;
+                String t = low(cur.body.toString());
+                int i = t.indexOf(q, fi + 1);
+                if (i < 0) i = t.indexOf(q);
+                if (i < 0) { d.setTitle("Not found"); return; }
+                d.setTitle(null);
+                fi = i;
+                ((android.text.Spannable) cur.body).setSpan(hl, i, i + q.length(), 33);
+                tv.setText(cur.body);
+                cur.lim = cur.body.length();
+                final int o = i;
+                tv.post(new Runnable() { public void run() { if (tv.getLayout() != null) sv.smoothScrollTo(0, Math.max(0, tv.getLayout().getLineTop(tv.getLayout().getLineForOffset(o)) - 80 * dp)); } });
+                return;
+            }
+            case 3: try {
+                EditText tx = (EditText) a[0], tk = (EditText) a[1];
+                net.tdata = tx.getText().toString().getBytes("UTF-8");
+                String t = tk.getText().toString().trim();
+                go(a[2] + ";mime=text/plain;size=" + net.tdata.length + (t.length() > 0 ? ";token=" + enc(t) : ""));
+            } catch (Exception e) { } return;
+            case 30: titanUi((String) a[0]); return;
+            case 4: createId((EditText) a[0], (String) a[1], (String) a[2]); return;
+            case 40: newIdUi((String) a[0], (String) a[1], (String) a[2]); return;
+            case 5: { String[] it = (String[]) a[0]; confirm("Delete the identity for " + it[w] + "? The key cannot be recovered.", new D(this, 6, it[w])); return; }
+            case 6: try { ks().deleteEntry("id:" + a[0]); } catch (Exception e) { } return;
+            case 7: ((Runnable) a[0]).run(); return;
+            case 8: {
+                String al = "id:" + ((EditText) a[0]).getText().toString().trim();
+                D now = new D(this, 9, al, a[1]);
+                boolean has = false;
+                try { has = ks().containsAlias(al); } catch (Exception x) { }
+                if (has) confirm("Replace the existing identity? The old key cannot be recovered.", now);
+                else now.run();
+                return;
+            }
+            case 9: importNow((String) a[0], (String) a[1]); return;
+            case 10: sp.edit().remove(((String[]) a[0])[w]).apply(); return;
+            case 11: { android.content.SharedPreferences.Editor e = sp.edit(); for (String x : (String[]) a[0]) e.remove(x); e.apply(); return; }
+            case 12: answer(((AlertDialog[]) a[0])[0], (T) a[1], (EditText) a[2], (String) a[3], (Boolean) a[4], (Boolean) a[5]); return;
+            case 120: askUi((String) a[0], (String) a[1], (Boolean) a[2], (Boolean) a[3]); return;
+            case 13: {
+                StringBuilder b = new StringBuilder();
+                for (EditText e : (ArrayList<EditText>) a[0]) b.append(e.getText().toString().replace("\n", " ")).append("\r\n");
+                net.gask = b.toString();
+                go((String) a[1]);
+                return;
+            }
+            case 130: gformUi((String) a[0], (String) a[1]); return;
+        }
+        super.dlg(k, a, w);
     }
 }

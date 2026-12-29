@@ -54,6 +54,7 @@ import javax.net.ssl.TrustManager;
 import javax.net.ssl.X509TrustManager;
 
 abstract class B extends Activity {
+    abstract void dlg(int k, Object[] a, int w);
     abstract void ask(final String prompt, final String base, final boolean secret, final boolean spartan);
     abstract CharSequence body(byte[] b, String mime, String u, boolean spartan, String[] fin, java.util.HashMap<String, String> gs) throws Exception;
     abstract String feeds();

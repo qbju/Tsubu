@@ -101,40 +101,37 @@ abstract class N extends B {
         return gem(as("home.gmi") + "\n## bookmarks\n" + lst("bm", "=> ", "\n"), u, false, fin, hs);
     }
 
-    String misfinMsg(final String u) {
-        if (mmsg == null) {
-            runOnUiThread(new Runnable() { public void run() {
-                LinearLayout l = new LinearLayout(N.this);
-                l.setOrientation(LinearLayout.VERTICAL);
-                l.setPadding(20 * dp, 0, 20 * dp, 0);
-                final EditText to = new EditText(N.this);
-                to.setSingleLine();
-                to.setHint("user@host");
-                to.setText(u.substring(9));
-                final EditText tx = new EditText(N.this);
-                tx.setHint("message (gemtext)");
-                tx.setMinLines(5);
-                tx.setGravity(android.view.Gravity.TOP);
-                l.addView(to);
-                l.addView(tx);
-                if (u.length() > 9) tx.requestFocus();
-                new AlertDialog.Builder(N.this).setTitle("Misfin mail").setView(l).setPositiveButton("Send", new android.content.DialogInterface.OnClickListener() {
-                    public void onClick(android.content.DialogInterface d, int w) { mmsg = tx.getText().toString().replace("\r", ""); go("misfin://" + to.getText().toString().trim()); }
-                }).setNegativeButton("Cancel", null).show();
-            } });
-            return null;
-        }
+    String misfinMsg(String u) {
+        if (mmsg == null) { runOnUiThread(new D(this, 50, u)); return null; }
         String m = mmsg;
         mmsg = null;
         return m;
     }
 
-    void external(final String uu) {
-        runOnUiThread(new Runnable() { public void run() {
-            new AlertDialog.Builder(N.this).setTitle("Open in another app?").setMessage(uu)
-                .setPositiveButton("Open", new android.content.DialogInterface.OnClickListener() {
-                    public void onClick(android.content.DialogInterface d, int w) { try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(uu))); } catch (Exception e) { } }
-                }).setNegativeButton("Cancel", null).show();
-        } });
+    void misfinUi(String u) {
+        LinearLayout l = new LinearLayout(this);
+        l.setOrientation(LinearLayout.VERTICAL);
+        l.setPadding(20 * dp, 0, 20 * dp, 0);
+        EditText to = new EditText(this);
+        to.setSingleLine();
+        to.setHint("user@host");
+        to.setText(u.substring(9));
+        EditText tx = new EditText(this);
+        tx.setHint("message (gemtext)");
+        tx.setMinLines(5);
+        tx.setGravity(android.view.Gravity.TOP);
+        l.addView(to);
+        l.addView(tx);
+        if (u.length() > 9) tx.requestFocus();
+        new AlertDialog.Builder(this).setTitle("Misfin mail").setView(l).setPositiveButton("Send", new D(this, 51, to, tx)).setNegativeButton("Cancel", null).show();
+    }
+
+    void external(String uu) { runOnUiThread(new D(this, 52, uu)); }
+
+    void dlg(int k, Object[] a, int w) {
+        if (k == 50) misfinUi((String) a[0]);
+        else if (k == 51) { mmsg = ((EditText) a[1]).getText().toString().replace("\r", ""); go("misfin://" + ((EditText) a[0]).getText().toString().trim()); }
+        else if (k == 52) new AlertDialog.Builder(this).setTitle("Open in another app?").setMessage((String) a[0]).setPositiveButton("Open", new D(this, 53, a[0])).setNegativeButton("Cancel", null).show();
+        else if (k == 53) try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse((String) a[0]))); } catch (Exception e) { }
     }
 }
