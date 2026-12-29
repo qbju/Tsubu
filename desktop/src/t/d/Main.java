@@ -30,6 +30,8 @@ public class Main extends Net<String> {
         boolean busy, stale, to;
         final HashMap<String, Object[]> pc = new HashMap<>();
         final ArrayList<String> pk = new ArrayList<>();
+        t.c.Irc irc;
+        final StringBuilder log = new StringBuilder();
     }
     final ArrayList<Tab> tabs = new ArrayList<>();
     Tab t;
@@ -148,6 +150,8 @@ public class Main extends Net<String> {
     JButton cbk, cfw;
     final W.Load lb = new W.Load();
     final JLabel hint = new JLabel(" ");
+    /** IRC: what you type here goes to the channel of the current tab */
+    final JTextField ircIn = new JTextField();
     final JPanel findBar = new JPanel(new BorderLayout(6, 0));
     final JTextField findField = new JTextField(24);
     final JLabel findCount = new JLabel();
@@ -269,6 +273,14 @@ public class Main extends Net<String> {
         JPanel bottom = new JPanel(new BorderLayout());
         bottom.add(findBar, BorderLayout.NORTH);
         bottom.add(hint, BorderLayout.SOUTH);
+        bottom.add(ircIn, BorderLayout.CENTER);
+        ircIn.setFont(W.UI.deriveFont(14f));
+        ircIn.setBackground(cl ? Color.white : W.BAR);
+        ircIn.setForeground(cl ? Color.black : W.FG);
+        ircIn.setCaretColor(cl ? Color.black : W.FG);
+        ircIn.setBorder(BorderFactory.createEmptyBorder(8, 12, 8, 12));
+        ircIn.setVisible(t != null && t.irc != null);
+        if (ircIn.getActionListeners().length == 0) ircIn.addActionListener(e -> { if (t != null && t.irc != null) t.irc.say(ircIn.getText()); ircIn.setText(""); });
 
         cp.setBackground(cl ? Color.white : W.BG);
         cp.add(top, BorderLayout.NORTH);
@@ -312,7 +324,7 @@ public class Main extends Net<String> {
 
     // pages already seen in a tab come back from memory: back and forward never re-send a request
     void keep(Tab x) {
-        if (x.url == null || x.html == null || x.to || x.busy) return;
+        if (x.url == null || x.html == null || x.to || x.busy || x.irc != null) return;
         if (x == t && sc != null) x.y = sc.getViewport().getViewPosition().y;
         if (x.pc.put(x.url, new Object[]{x.title, x.html, x.bg, x.mime, x.raw, x.y}) == null) x.pk.add(x.url);
         if (x.pk.size() > 24) x.pc.remove(x.pk.remove(0));
@@ -401,6 +413,7 @@ public class Main extends Net<String> {
     }
 
     void close(Tab x) {
+        if (x.irc != null) { x.irc.quit(null); x.irc = null; }
         int i = tabs.indexOf(x);
         tabs.remove(x);
         if (tabs.isEmpty()) { t = null; newTab(home()); return; }
@@ -422,7 +435,10 @@ public class Main extends Net<String> {
         sc.getViewport().setBackground(c);
         pad(sc);
         final int y = x.y;
-        SwingUtilities.invokeLater(() -> sc.getViewport().setViewPosition(new Point(0, y)));
+        SwingUtilities.invokeLater(() -> sc.getViewport().setViewPosition(new Point(0, x.irc != null ? Integer.MAX_VALUE / 2 : y)));
+        ircIn.setVisible(x.irc != null);
+        ircIn.getParent().revalidate();
+        if (x.irc != null) ircIn.requestFocusInWindow();
         lb.busy(x.busy);
         strip();
         upd();
@@ -466,6 +482,8 @@ public class Main extends Net<String> {
 
     void load(final Tab x, final String u, final boolean push) {
         keep(x);
+        if (x.irc != null) { x.irc.quit(null); x.irc = null; }
+        if (u.startsWith("irc://") || u.startsWith("ircs://")) { irc(x, u, push); return; }
         final String from = x.url;
         final boolean[] pushed = {false};
         final int g = ++x.gen;
@@ -518,6 +536,45 @@ public class Main extends Net<String> {
             if (x == t) show(x); else strip();
         });
         a1.setRepeats(false); a5.setRepeats(false); a1.start(); a5.start();
+    }
+
+    /** an IRC channel lives in its tab: the page is the chat log, the box under it sends */
+    void irc(final Tab x, String u, boolean push) {
+        x.gen++;
+        x.busy = false;
+        x.to = false;
+        if (push && x.url != null && !x.url.equals(u)) { x.back.add(x.url); x.fwd.clear(); }
+        x.url = u;
+        x.raw = null;
+        x.mime = null;
+        x.bg = null;
+        x.y = 0;
+        hi.remove(u); hi.put(u, u); saveList("history", hi);
+        final StringBuilder lg = x.log;
+        lg.setLength(0);
+        String n = set.getProperty("nick");
+        if (n == null) { set.setProperty("nick", n = "tsubu" + (100 + new Random().nextInt(900))); saveSet(); }
+        final t.c.Irc[] me = {null};
+        me[0] = x.irc = new t.c.Irc(this, u, n) {
+            protected void line(String who, String msg, int k) {
+                java.util.Calendar c = java.util.Calendar.getInstance();
+                StringBuilder s = new StringBuilder("<div><font color='#888888'>").append(String.format("%02d:%02d", c.get(11), c.get(12))).append("</font> ");
+                if (who == null) s.append("<i><font color='#888888'>").append(esc(msg)).append("</font></i>");
+                else s.append("<b><font color='").append(k == 2 ? (classic() ? "#000000" : W.hex(W.FG)) : accent()).append("'>").append(k == 3 ? "* " : "").append(esc(who)).append("</font></b> ").append(k == 4 ? "<b>" + esc(msg) + "</b>" : esc(msg));
+                s.append("</div>");
+                ui(() -> {
+                    if (x.irc != me[0]) return;
+                    lg.append(s);
+                    if (lg.length() > 120000) lg.delete(0, Math.max(0, lg.indexOf("<div", lg.length() - 90000)));
+                    x.html = page("<div style='font-family:" + W.UI.getFamily() + "'>" + lg + "</div>", null);
+                    if (x == t) { boolean end = sc.getVerticalScrollBar().getValue() + sc.getViewport().getHeight() + 80 >= view.getHeight(); view.setText(x.html); if (end) SwingUtilities.invokeLater(() -> sc.getViewport().setViewPosition(new Point(0, Math.max(0, view.getHeight() - sc.getViewport().getHeight())))); }
+                });
+            }
+        };
+        x.title = x.irc.chan != null ? x.irc.chan : x.irc.host;
+        x.html = page("", null);
+        if (x == t) show(x); else strip();
+        x.irc.start();
     }
 
     void pinChanged(Tab x, String u, String[] p) {
