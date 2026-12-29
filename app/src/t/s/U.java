@@ -273,7 +273,7 @@ abstract class U extends R {
         sec(l, "ABOUT");
         String vn = "";
         try { vn = getPackageManager().getPackageInfo(getPackageName(), 0).versionName; } catch (Exception e) { }
-        lab(l, "tsubu " + vn + " — smolnet in a grain.\ngemini · gopher(+) · spartan · nex · finger · guppy · misfin · titan · irc · dict · nntp");
+        lab(l, "tsubu " + vn + " — smolnet in a grain.\ngemini · scroll · gopher(+) · spartan · nex · finger · guppy · misfin · titan · irc · dict · nntp");
         l.setFocusableInTouchMode(true);
         l.requestFocus();
         dl.setContentView(root);

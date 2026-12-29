@@ -197,7 +197,7 @@ public abstract class Net<D> implements X509TrustManager {
         if (redirs >= 3) return text("Too many redirects");
         String base = from.startsWith("titan:") ? "gemini:" + from.substring(6).replaceFirst(";.*", "") : from;
         String nu = res(base, meta);
-        if (!nu.matches("(?i)(gemini|gopher|spartan|nex|finger|guppy)://.*")) {
+        if (!nu.matches("(?i)(gemini|gopher|spartan|nex|finger|guppy|scroll)://.*")) {
             boolean web = nu.matches("(?i)(https?://|mailto:).*");
             return gem("# Redirect not followed\n\n" + (web ? "=> " + nu + "\n" : nu + "\n"), from, false, null, null);
         }
@@ -231,14 +231,14 @@ public abstract class Net<D> implements X509TrustManager {
         }
         if (sch.equals("misfin")) return misfin(u);
         if (sch.equals("guppy")) return guppy(u, redirs, fin);
-        int port = sch.equals("gemini") || sch.equals("titan") ? 1965 : sch.equals("gopher") ? 70 : sch.equals("spartan") ? 300 : sch.equals("nex") ? 1900 : sch.equals("finger") ? 79 : sch.equals("dict") ? 2628 : sch.equals("nntp") || sch.equals("news") ? 119 : sch.equals("nntps") || sch.equals("snews") ? 563 : -1;
+        int port = sch.equals("gemini") || sch.equals("titan") ? 1965 : sch.equals("scroll") ? 5699 : sch.equals("gopher") ? 70 : sch.equals("spartan") ? 300 : sch.equals("nex") ? 1900 : sch.equals("finger") ? 79 : sch.equals("dict") ? 2628 : sch.equals("nntp") || sch.equals("news") ? 119 : sch.equals("nntps") || sch.equals("snews") ? 563 : -1;
         if (port < 0) { external(u); return null; }
         int c = hp.lastIndexOf(':');
         if (c > hp.lastIndexOf(']')) { port = Integer.parseInt(hp.substring(c + 1)); host = hp.substring(0, c); }
         if (host.startsWith("[")) host = host.substring(1, host.length() - 1);
         Socket so = open(host, port, 15000, 30000);
         try {
-            if (sch.equals("gemini") || sch.equals("titan")) return gemini(so, host, port, u, redirs, fin, up);
+            if (sch.equals("gemini") || sch.equals("titan") || sch.equals("scroll")) return gemini(so, host, port, u, redirs, fin, up);
             if (sch.equals("dict") || sch.equals("nntp") || sch.equals("news") || sch.equals("nntps") || sch.equals("snews")) {
                 if (sch.equals("nntps") || sch.equals("snews")) so = ssl(so, host, port);
                 int qi = path.indexOf('?');
@@ -379,7 +379,8 @@ public abstract class Net<D> implements X509TrustManager {
             return gem("# Certificate changed\n\n" + p[1] + " now presents a different certificate than the one first seen.\n\nOld: " + p[2] + "\nNew: " + p[3] + "\n\n=> about:forget?" + TOKEN + "&" + p[1] + " Forget the old one (then reload)\n", u, false, null, null);
         }
         OutputStream o = so.getOutputStream();
-        put(o, u);
+        boolean sc = u.startsWith("scroll:");
+        put(o, sc ? u + " ja,en\t" : u);
         if (up != null) o.write(up);
         o.flush();
         InputStream in = so.getInputStream();
@@ -390,12 +391,13 @@ public abstract class Net<D> implements X509TrustManager {
         if (st == '1') { so.close(); ask(meta, u, hd.startsWith("11"), true); return null; }
         if (st == '3') { so.close(); return redirect(u, meta, redirs, fin); }
         if (st != '2') return text("Gemini " + hd);
+        if (sc) { line(in); line(in); line(in); if (meta.startsWith("text/scroll")) meta = "text/gemini"; }
         byte[] b = readAll(in);
         so.close();
         boolean[] net = {styleNow(), false};
         HashMap<String, String> gs = meta.toLowerCase().startsWith("text/gemini") || meta.length() == 0 ? gemstyle(u, meta, net, b) : null;
         if (net[1]) fin[4] = meta;
         if (gs != null) { fin[2] = gs.get(night() ? "dark-back-color" : "light-back-color"); fin[3] = gs.get("line-spacing"); }
-        return body(b, meta, u, false, fin, gs);
+        return body(b, meta, u, sc, fin, gs);
     }
 }

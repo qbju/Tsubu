@@ -12,6 +12,8 @@
 
 ## start here
 => gemini://geminiprotocol.net/ gemini . geminiprotocol.net
+=> scroll://aurasearch.ddns.net/ scroll . aurasearch
+=> gemini://aurasearch.ddns.net/s/ search . aurasearch
 => gopher://gopher.floodgap.com/ gopher . floodgap
 => spartan://mozz.us/ spartan . mozz.us
 => nex://nightfall.city/ nex . nightfall.city
