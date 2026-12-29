@@ -1,6 +1,6 @@
 # tsubu
 
-A tiny all-in-one smolnet browser for Android. The APK is about 34 KB.
+A tiny all-in-one smolnet browser for Android. The APK is about <50 KB.
 
 Protocols: Gemini (TOFU, client certificates, Titan upload, Gemstyle), Gopher and Gopher+, Spartan, Nex, Finger, Guppy, Misfin.
 Tabs, bookmarks, history, feed subscriptions, find in page, inline images. Android 7.0+, internet permission only.
