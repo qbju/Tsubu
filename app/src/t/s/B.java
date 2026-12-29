@@ -91,7 +91,7 @@ abstract class B extends Activity {
     int fi = -1;
     final BackgroundColorSpan hl = new BackgroundColorSpan(0x66ffaa00);
 
-    EditText bar;
+    EditText bar, in;
     TextView bk, fw, st;
     TextView tv;
     ScrollView sv;

@@ -53,4 +53,4 @@ import javax.net.ssl.SSLSocket;
 import javax.net.ssl.TrustManager;
 import javax.net.ssl.X509TrustManager;
 
-class T { final ArrayList<String> hist = new ArrayList<>(), fwd = new ArrayList<>(); boolean nav; String url, ttl, mime; byte[] raw; CharSequence body; int y, gen, pbg, lim; float ls; boolean busy, to; final java.util.HashMap<String, Object[]> pc = new java.util.HashMap<>(); final ArrayList<String> pk = new ArrayList<>(); }
+class T { final ArrayList<String> hist = new ArrayList<>(), fwd = new ArrayList<>(); boolean nav; String url, ttl, mime; byte[] raw; CharSequence body; int y, gen, pbg, lim; float ls; boolean busy, to; final java.util.HashMap<String, Object[]> pc = new java.util.HashMap<>(); final ArrayList<String> pk = new ArrayList<>(); t.c.Irc irc; }
