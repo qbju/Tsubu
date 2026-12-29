@@ -40,3 +40,27 @@ jobs:
         with:
           name: tsubu-lite-${{ matrix.name }}
           path: lite/out/bin/
+  # zips for each OS onto the GitHub release of this version (the main workflow makes the release with the APKs and the jar)
+  release:
+    needs: lite
+    if: always() && github.event_name == 'push'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { path: art }
+      - name: Upload
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          V=$(grep -o 'versionName="[^"]*"' app/AndroidManifest.xml | cut -d'"' -f2)
+          for d in art/tsubu-lite-*; do
+            [ -d "$d" ] || continue
+            chmod +x "$d"/tsubu-lite* 2>/dev/null || true
+            (cd "$d" && zip -q -r "$GITHUB_WORKSPACE/$(basename "$d").zip" .)
+          done
+          ls -l tsubu-lite-*.zip || { echo "::warning::no lite builds to release"; exit 0; }
+          gh release view "v$V" > /dev/null 2>&1 || gh release create "v$V" --target main --title "tsubu v$V" --notes "tsubu v$V"
+          gh release upload "v$V" tsubu-lite-*.zip --clobber

@@ -66,6 +66,7 @@ public:
     bool drawn = false;
     Page(int x, int y, int w, int h) : Fl_Text_Display(x, y, w, h) {}
     void draw() override { Fl_Text_Display::draw(); drawn = true; }
+    bool atEnd() { return mTopLineNum + mNVisibleLines >= mNBufferLines; }
     void tint(Fl_Color bg) {
         for (Fl_Scrollbar *b : {mVScrollBar, mHScrollBar}) { b->box(FL_FLAT_BOX); b->slider(FL_FLAT_BOX); b->color(bg); b->selection_color(fl_color_average(bg, FG, 0.75f)); b->labelcolor(bg); }
     }
@@ -121,6 +122,17 @@ static std::string cur, title_;
 static int gen = 0;
 // pages already seen come back from memory: back and forward never re-send a request
 static std::map<std::string, std::string> pagecache;
+// IRC: the page is the channel's log, the box under it sends; libtsubu keeps the connection, we poll it
+static std::string ircId;
+static Fl_Input *say = nullptr;
+static void layout();
+static void closeIrc() {
+    if (ircId.empty()) return;
+    call("irc\tclose\t" + ircId);
+    ircId.clear();
+    say->hide();
+    layout();
+}
 
 static void layout() {
     int W = win->w(), H = win->h(), th = 58;
@@ -131,7 +143,9 @@ static void layout() {
     load->resize(0, th, W, 2);
     // a readable column (at most ~820 px), centred; the window colour fills the sides
     int col = 820, pad = W > col + 48 ? (W - col) / 2 : 16;
-    view->resize(pad, th + 2 + 14, W - 2 * pad, H - th - 2 - 14);
+    int sh = ircId.empty() ? 0 : 48;
+    view->resize(pad, th + 2 + 14, W - 2 * pad, H - th - 2 - 14 - sh);
+    if (say) say->resize(pad, H - 42, W - 2 * pad, 34);
     view->scrollbar_width(10);
     view->wrap_mode(Fl_Text_Display::WRAP_AT_BOUNDS, 0);
 }
@@ -144,6 +158,7 @@ static void upd() {
 
 // lay records out into the text buffer, with one style letter per byte
 static void render(const std::string &r, bool keep = true) {
+    closeIrc();
     std::string t, s;
     view->links.clear();
     Fl_Color bg = BG, fg = FG, lk = AC, h1 = AC;
@@ -197,10 +212,54 @@ struct Res { int g; std::string url, r; bool push; };
 
 static void done(void *p);
 
+static void poll(void *) {
+    if (ircId.empty()) return;
+    std::string r = call("irc\tpoll\t" + ircId);
+    if (r.size()) {
+        bool end = view->atEnd() || txt->length() == 0;
+        for (auto &line : split(r, '\n')) {
+            auto f = split(line, '\t');
+            if (f.size() < 5 || f[0] != "M") continue;
+            int k = atoi(f[1].c_str());
+            std::string t, s;
+            auto add = [&](const std::string &x, char c) { t += x; s.append(x.size(), c); };
+            add(f[2] + "  ", 'H');
+            if (f[3].empty()) add(f[4], 'F');
+            else {
+                add(k == 3 ? "* " + f[3] + " " : f[3] + "  ", k == 2 ? 'D' : 'E');
+                add(f[4], k == 4 ? 'D' : 'A');
+            }
+            add("\n", 'A');
+            txt->append(t.c_str()); sty->append(s.c_str());
+        }
+        if (end) { view->insert_position(txt->length()); view->show_insert_position(); }
+        view->redraw();
+    }
+    Fl::repeat_timeout(0.3, poll);
+}
+
+static void irc(const std::string &u) {
+    ++gen;
+    load->color(BAR); load->redraw();
+    render("C\n", false);
+    std::string r = call("irc\topen\t" + u);
+    auto f = split(r, '\t');
+    if (f[0] != "OK" || f.size() < 3) { render("C\n1\tError\nP\t" + r, false); return; }
+    cur = u; bar->value(u.c_str());
+    title_ = f[2]; win->copy_label((title_ + " - tsubu").c_str());
+    ircId = f[1];
+    say->show(); layout(); say->take_focus();
+    Fl::remove_timeout(poll);
+    Fl::add_timeout(0.3, poll);
+    upd();
+}
+
 static void go(const std::string &u0, bool push) {
     std::string u = u0;
-    if (u.find("://") == std::string::npos && u.rfind("about:", 0) != 0) u = "gemini://" + u;
+    if (u.find("://") == std::string::npos && u.rfind("about:", 0) != 0 && u.rfind("mailto:", 0) != 0) u = "gemini://" + u;
     if (push && cur.size() && cur != u) { back_.push_back(cur); fwd_.clear(); }
+    closeIrc();
+    if (u.rfind("irc://", 0) == 0 || u.rfind("ircs://", 0) == 0) { irc(u); return; }
     bar->value(u.c_str());
     load->color(AC); load->redraw();
     int g = ++gen;
@@ -242,7 +301,9 @@ static void done(void *p) {
     if (k == "ASK") {
         const char *a = f[1] == "1" ? fl_password("%s", "", f[2].c_str()) : fl_input("%s", "", f[2].c_str());
         if (a) { std::string u = f[3]; size_t q = u.find('?'); if (q != std::string::npos) u = u.substr(0, q);
-                 go(u.rfind("gopher:", 0) == 0 ? u + "%09" + enc(a) : u + "?" + enc(a), false); }
+                 std::string to = u.rfind("gopher:", 0) == 0 ? u + "%09" + enc(a) : u + "?" + enc(a);
+                 if (f[1] == "1") call("secret\t" + to);
+                 go(to, false); }
         else bar->value(cur.c_str());
     } else if (k == "CERT") {
         const char *cn = fl_input("%s\n\nCreate an identity for %s? Name (CN):", "tsubu", f[2].c_str(), f[1].c_str());
@@ -363,6 +424,16 @@ int main(int argc, char **argv) {
     view->scrollbar_align(FL_ALIGN_RIGHT);
     view->linenumber_width(0);
     view->cursor_style(Fl_Text_Display::CARET_CURSOR); view->hide_cursor();
+    say = new Fl_Input(0, 860, 940, 34);
+    say->box(FL_FLAT_BOX); say->color(CHIP); say->textcolor(FG); say->cursor_color(AC); say->textfont(SANS); say->textsize(15);
+    say->when(FL_WHEN_ENTER_KEY_ALWAYS);
+    say->callback([](Fl_Widget *, void *) {
+        std::string m = say->value();
+        for (auto &c : m) if (c == '\t') c = ' ';
+        if (!ircId.empty() && m.size()) call("irc\tsay\t" + ircId + "\t" + m);
+        say->value("");
+    });
+    say->hide();
     win->end();
     win->resizable(view);
     Fl::add_handler(keys);

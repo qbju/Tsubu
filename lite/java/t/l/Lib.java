@@ -39,7 +39,7 @@ public final class Lib extends Net<String> {
     static CCharPointer call(IsolateThread th, CCharPointer cmd) {
         String r;
         try { r = lib().run(CTypeConversion.toJavaString(cmd).split("\t", -1)); }
-        catch (Throwable e) { r = "ERR\t" + clean(String.valueOf(e)); }
+        catch (Throwable e) { r = "ERR\t" + cl(String.valueOf(e)); }
         byte[] b = r.getBytes(StandardCharsets.UTF_8);
         CCharPointer p = UnmanagedMemory.malloc(b.length + 1);
         for (int i = 0; i < b.length; i++) p.write(i, b[i]);
@@ -54,14 +54,17 @@ public final class Lib extends Net<String> {
         switch (a[0]) {
             case "fetch": return page(a[1]);
             case "trust": pin(a[1], a[2]); return "OK";
-            case "timedout": return "U\t" + clean(a[1]) + "\nT\tTimed out\n" + gemRec(timedOut(a[1]), a[1], false, null, null);
+            case "timedout": return "U\t" + cl(a[1]) + "\nT\tTimed out\n" + gemRec(timedOut(a[1]), a[1], false, null, null);
             case "star": {
-                boolean had = bm.remove(a[1]) != null;
-                if (!had) bm.put(a[1], a.length > 2 ? a[2] : a[1]);
+                String su = Net.clean(a[1]);
+                boolean had = bm.remove(su) != null;
+                if (!had) bm.put(su, a.length > 2 ? a[2] : su);
                 saveList("bookmarks", bm);
                 return had ? "0" : "1";
             }
-            case "starred": return bm.containsKey(a[1]) ? "1" : "0";
+            case "starred": return bm.containsKey(Net.clean(a[1])) ? "1" : "0";
+            case "secret": SECRET.add(a[1]); return "OK";
+            case "irc": return irc(a);
             case "newid": t.d.Ids.create("id:" + a[1], a[2].replaceAll("[,=+<>#;\"\\\\]", "")); return "OK";
             case "importpem": return "OK\t" + t.d.Ids.importPem(new String(java.nio.file.Files.readAllBytes(new File(a[1]).toPath()), "UTF-8"), "id:" + a[2]);
             case "misfin": mail.set(a[2]); try { return page(a[1]); } finally { mail.remove(); }
@@ -86,11 +89,11 @@ public final class Lib extends Net<String> {
         }
         if (r == null) { String p = pend.get(); pend.remove(); return p != null ? p : "B"; }
         String fu = fin[0];
-        if (!fu.startsWith("about:")) { hi.remove(fu); hi.put(fu, fin[1] != null ? fin[1] : fu); while (hi.size() > 300) hi.remove(hi.keySet().iterator().next()); saveList("history", hi); }
-        return "U\t" + clean(fu) + "\nT\t" + clean(fin[1] != null ? fin[1] : fu.replaceFirst("^[a-z]+://", "")) + "\n" + r;
+        if (!fu.startsWith("about:") && !SECRET.contains(fu)) { hi.remove(fu); hi.put(fu, fin[1] != null ? fin[1] : fu); while (hi.size() > 300) hi.remove(hi.keySet().iterator().next()); saveList("history", hi); }
+        return "U\t" + cl(fu) + "\nT\t" + cl(fin[1] != null ? fin[1] : fu.replaceFirst("^[a-z]+://", "")) + "\n" + r;
     }
 
-    static String clean(String s) { return s.replace('\t', ' ').replace('\r', ' ').replace('\n', ' '); }
+    static String cl(String s) { return s.replace('\t', ' ').replace('\r', ' ').replace('\n', ' '); }
 
     static String strip(String s) {
         // ANSI escape sequences have no colour here: drop them
@@ -125,18 +128,18 @@ public final class Lib extends Net<String> {
                 String full = res(base, url);
                 if (l.charAt(1) == ':') INP.put(full, lab);
                 String g = l.charAt(1) == ':' ? "\u270e" : isImg(full) ? "\u25a3" : full.matches("^(https?|mailto|ftp)s?:.*") ? "\u2197" : "\u2192";
-                o.append("L\t").append(clean(full)).append('\t').append(clean(lab)).append('\t').append(g).append('\n');
-            } else if (l.startsWith("###")) o.append("3\t").append(clean(l.substring(3).trim())).append('\n');
-            else if (l.startsWith("##")) o.append("2\t").append(clean(l.substring(2).trim())).append('\n');
+                o.append("L\t").append(cl(full)).append('\t').append(cl(lab)).append('\t').append(g).append('\n');
+            } else if (l.startsWith("###")) o.append("3\t").append(cl(l.substring(3).trim())).append('\n');
+            else if (l.startsWith("##")) o.append("2\t").append(cl(l.substring(2).trim())).append('\n');
             else if (l.startsWith("#")) {
-                String t = clean(l.substring(1).trim());
+                String t = cl(l.substring(1).trim());
                 if (fin != null && fin[1] == null) fin[1] = t;
                 o.append("1\t").append(t).append('\n');
             }
-            else if (l.startsWith("* ")) o.append("*\t").append(clean(l.substring(2))).append('\n');
-            else if (l.startsWith(">")) o.append("Q\t").append(clean(l.substring(1).trim())).append('\n');
+            else if (l.startsWith("* ")) o.append("*\t").append(cl(l.substring(2))).append('\n');
+            else if (l.startsWith(">")) o.append("Q\t").append(cl(l.substring(1).trim())).append('\n');
             else if (l.trim().length() == 0) o.append("B\n");
-            else o.append("P\t").append(clean(l)).append('\n');
+            else o.append("P\t").append(cl(l)).append('\n');
         }
         return o.toString();
     }
@@ -160,7 +163,7 @@ public final class Lib extends Net<String> {
         if (i >= 0) cs = m.substring(i + 8).split(";")[0].trim();
         if (m.startsWith("text/gemini")) return gem(new String(b, cs), u, spartan, fin, gs);
         if (m.startsWith("text/")) return mono(new String(b, cs));
-        for (byte x : b) if (x == 0) return colours(null) + "P\t(" + clean(mime) + ", " + b.length + " bytes; the lite window shows text only)\n";
+        for (byte x : b) if (x == 0) return colours(null) + "P\t(" + cl(mime) + ", " + b.length + " bytes; the lite window shows text only)\n";
         return mono(new String(b, cs));
     }
 
@@ -175,7 +178,7 @@ public final class Lib extends Net<String> {
             String sel = f[1], hst = f[2], prt = f[3].trim();
             String url = sel.startsWith("URL:") ? sel.substring(4) : "gopher://" + hst + (prt.equals("70") ? "" : ":" + prt) + "/" + ty + enc(sel).replace("%2F", "/");
             String g = sel.startsWith("URL:") || ty == 'h' ? "\u2197" : ty == '1' ? "\u25b8" : ty == '0' ? "\u2261" : ty == '7' ? "\u2315" : "gIp".indexOf(ty) >= 0 ? "\u25a3" : "\u2b07";
-            o.append("L\t").append(clean(url)).append('\t').append(clean(f[0])).append('\t').append(g).append('\n');
+            o.append("L\t").append(cl(url)).append('\t').append(cl(f[0])).append('\t').append(g).append('\n');
         }
         return o.toString();
     }
@@ -188,7 +191,7 @@ public final class Lib extends Net<String> {
                 int sp = 0;
                 while (sp < r.length() && !Character.isWhitespace(r.charAt(sp))) sp++;
                 String u = r.substring(0, sp), lab = r.substring(sp).trim();
-                o.append("L\t").append(clean(res(base, u))).append('\t').append(clean(lab.length() == 0 ? u : lab)).append("\t\u2192\n");
+                o.append("L\t").append(cl(res(base, u))).append('\t').append(cl(lab.length() == 0 ? u : lab)).append("\t\u2192\n");
             } else o.append("X\t").append(strip(l).replace("\t", "    ")).append('\n');
         }
         return o.toString();
@@ -208,8 +211,8 @@ public final class Lib extends Net<String> {
 
     protected String about(String u, String[] fin) {
         if (u.equals("about:bookmarks")) return gem("# Bookmarks\n\n" + (bm.isEmpty() ? "No bookmarks yet. Press \u2606 on a page.\n" : lst(bm, false)), u, false, fin, null);
-        if (u.equals("about:history")) return gem("# History\n\n=> about:clearhistory Clear history\n\n" + lst(hi, true), u, false, fin, null);
-        if (u.equals("about:clearhistory")) { hi.clear(); saveList("history", hi); return gem("# History\n\nCleared.\n", u, false, fin, null); }
+        if (u.equals("about:history")) return gem("# History\n\n=> about:clearhistory?" + TOKEN + " Clear history\n\n" + lst(hi, true), u, false, fin, null);
+        if (u.equals("about:clearhistory?" + TOKEN)) { hi.clear(); saveList("history", hi); return gem("# History\n\nCleared.\n", u, false, fin, null); }
         if (u.equals("about:feeds")) return gem("# Feeds\n\nFeeds are in the full desktop and Android apps.\n", u, false, fin, null);
         fin[1] = "tsubu";
         HashMap<String, String> hs = pst(res0("home.gmi.style"));
@@ -217,12 +220,61 @@ public final class Lib extends Net<String> {
         return gem(res0("home.gmi") + (bm.isEmpty() ? "" : "\n## bookmarks\n" + lst(bm, false)), u, false, fin, hs);
     }
 
-    protected void ask(String p, String u, boolean secret, boolean spartan) { pend.set("ASK\t" + (secret ? 1 : 0) + "\t" + clean(p) + "\t" + clean(u)); }
-    protected void newId(String host, String u, String meta) { pend.set("CERT\t" + clean(host) + "\t" + clean(meta) + "\t" + clean(u)); }
+    protected void ask(String p, String u, boolean secret, boolean spartan) { pend.set("ASK\t" + (secret ? 1 : 0) + "\t" + cl(p) + "\t" + cl(u)); }
+    protected void newId(String host, String u, String meta) { pend.set("CERT\t" + cl(host) + "\t" + cl(meta) + "\t" + cl(u)); }
     protected void gform(String blk, String u) { pend.set(colours(null) + "P\tGopher+ forms are in the full desktop and Android apps.\n"); }
-    protected void titan(String u) { pend.set("TITAN\t" + clean(u)); }
-    protected String misfinMsg(String u) { String m = mail.get(); if (m == null) pend.set("MISFIN\t" + clean(u)); return m; }
-    protected void external(String u) { pend.set("EXT\t" + clean(u)); }
+    protected void titan(String u) { pend.set("TITAN\t" + cl(u)); }
+    protected String misfinMsg(String u) { String m = mail.get(); if (m == null) pend.set("MISFIN\t" + cl(u)); return m; }
+    protected void external(String u) {
+        if (u.matches("(?i)(https?://|mailto:)[^'\"`$&|;<>^%\\\s]*")) pend.set("EXT\t" + cl(u));
+        else pend.set(colours(null) + "P\tNot opened here: " + cl(u) + "\n");
+    }
+
+    // ---- IRC: one connection per open channel page; the window polls for new lines ----
+    final HashMap<String, t.c.Irc> ircs = new HashMap<>();
+    final HashMap<String, StringBuilder> ircq = new HashMap<>();
+    int ircn;
+
+    String irc(String[] a) {
+        switch (a[1]) {
+            case "open": {
+                final String id = "" + (++ircn);
+                final StringBuilder q = new StringBuilder();
+                synchronized (ircq) { ircq.put(id, q); }
+                String n = nick();
+                t.c.Irc c = new t.c.Irc(this, a[2], n) {
+                    protected void line(String who, String msg, int k) {
+                        java.util.Calendar t = java.util.Calendar.getInstance();
+                        synchronized (q) { q.append("M\t").append(k).append('\t').append(String.format("%02d:%02d", t.get(11), t.get(12))).append('\t').append(who == null ? "" : cl(who)).append('\t').append(cl(msg)).append('\n'); }
+                    }
+                };
+                synchronized (ircs) { ircs.put(id, c); }
+                c.start();
+                return "OK\t" + id + "\t" + cl(c.chan != null ? c.chan : c.host);
+            }
+            case "poll": {
+                StringBuilder q; synchronized (ircq) { q = ircq.get(a[2]); }
+                if (q == null) return "";
+                synchronized (q) { String r = q.toString(); q.setLength(0); return r; }
+            }
+            case "say": { t.c.Irc c; synchronized (ircs) { c = ircs.get(a[2]); } if (c != null) c.say(a[3]); return "OK"; }
+            case "close": {
+                t.c.Irc c; synchronized (ircs) { c = ircs.remove(a[2]); }
+                synchronized (ircq) { ircq.remove(a[2]); }
+                if (c != null) c.quit(null);
+                return "OK";
+            }
+        }
+        return "ERR\tirc " + a[1];
+    }
+
+    String nick() {
+        File f = new File(DIR, "nick");
+        try { String n = new String(java.nio.file.Files.readAllBytes(f.toPath()), "UTF-8").trim(); if (n.length() > 0) return n; } catch (Exception e) { }
+        String n = "tsubu" + (100 + new Random().nextInt(900));
+        try (OutputStream o = new FileOutputStream(f)) { o.write(n.getBytes("UTF-8")); } catch (Exception e) { }
+        return n;
+    }
 
     void savePins() { try (OutputStream o = new FileOutputStream(new File(DIR, "pins"))) { pins.store(o, "tsubu TOFU pins"); } catch (Exception e) { } }
     protected String pin(String k) { return pins.getProperty(k); }

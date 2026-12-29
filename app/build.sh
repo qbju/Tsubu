@@ -9,7 +9,7 @@ PY=${PY:-python3}
 rm -rf out; mkdir -p out/c out/dex
 $BT/aapt2 compile --dir res -o out/res.zip
 $BT/aapt2 link -I $AJ --manifest AndroidManifest.xml -A assets -o out/base.apk out/res.zip --no-version-vectors
-$J/javac -nowarn -source 8 -target 8 -bootclasspath $AJ -d out/c $(find src ../core/src -name '*.java') 2>&1 | grep -v warning || true
+$J/javac -nowarn -source 8 -target 8 -bootclasspath $AJ -d out/c $(find src ../core/src -name '*.java')
 (cd out/c && $J/jar cf ../c.jar .)
 $J/java -cp $BT/lib/d8.jar com.android.tools.r8.R8 --release --min-api 24 --lib $AJ --pg-conf proguard.pro --output out/dex out/c.jar
 cp out/base.apk out/u.apk; (cd out/dex && zip -q -9 ../u.apk classes.dex)

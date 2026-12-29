@@ -27,7 +27,11 @@ public class Main extends Net<String> {
         String url, title = "New tab", html, bg, mime;
         byte[] raw;
         int y, gen;
-        boolean busy, stale;
+        boolean busy, stale, to;
+        final HashMap<String, Object[]> pc = new HashMap<>();
+        final ArrayList<String> pk = new ArrayList<>();
+        t.c.Irc irc;
+        final StringBuilder log = new StringBuilder();
     }
     final ArrayList<Tab> tabs = new ArrayList<>();
     Tab t;
@@ -84,19 +88,56 @@ public class Main extends Net<String> {
         key(KeyStroke.getKeyStroke(KeyEvent.VK_TAB, InputEvent.CTRL_DOWN_MASK), () -> show(tabs.get((tabs.indexOf(t) + 1) % tabs.size())));
         key(KeyStroke.getKeyStroke(KeyEvent.VK_TAB, InputEvent.CTRL_DOWN_MASK | InputEvent.SHIFT_DOWN_MASK), () -> show(tabs.get((tabs.indexOf(t) + tabs.size() - 1) % tabs.size())));
         f.addWindowListener(new WindowAdapter() { public void windowClosing(WindowEvent e) {
-            LinkedHashMap<String, String> o = new LinkedHashMap<>();
-            for (Tab x : tabs) if (x.url != null) o.put(x.url, x == t ? "*" : "-");
-            saveList("tabs", o);
+            saveTabs();
         } });
         f.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
         f.setSize(980, 940);
         f.setLocationRelativeTo(null);
         build();
         f.setVisible(true);
-        LinkedHashMap<String, String> o = new LinkedHashMap<>();
-        if (start == null) loadList("tabs", o);
-        if (o.isEmpty()) newTab(start != null ? start : home());
-        else { Tab sel = null; for (Map.Entry<String, String> e : o.entrySet()) { newTab(e.getKey()); if (e.getValue().equals("*")) sel = t; } if (sel != null) show(sel); }
+        if (start != null || !restoreTabs()) newTab(start != null ? start : home());
+    }
+
+    // a line is: marker, url, number of back entries, back entries, forward entries (tab separated)
+    void saveTabs() {
+        try (Writer w = new OutputStreamWriter(new FileOutputStream(new File(DIR, "tabs")), "UTF-8")) {
+            for (Tab x : tabs) {
+                if (x.url == null) continue;
+                java.util.List<String> b = x.back.subList(Math.max(0, x.back.size() - 30), x.back.size());
+                StringBuilder l = new StringBuilder(x == t ? "*" : "-").append('\t').append(clean(x.url)).append('\t').append(b.size());
+                for (String u : b) l.append('\t').append(clean(u));
+                for (String u : x.fwd.subList(Math.max(0, x.fwd.size() - 30), x.fwd.size())) l.append('\t').append(clean(u));
+                w.write(l.append('\n').toString());
+            }
+        } catch (Exception e) { }
+    }
+
+    boolean restoreTabs() {
+        Tab sel = null;
+        try (BufferedReader r = new BufferedReader(new InputStreamReader(new FileInputStream(new File(DIR, "tabs")), "UTF-8"))) {
+            for (String l; (l = r.readLine()) != null; ) {
+                String[] p = l.split("\t");
+                Tab x = new Tab();
+                boolean current;
+                if (p.length >= 3) {
+                    current = p[0].equals("*");
+                    x.url = p[1];
+                    int n = Integer.parseInt(p[2]);
+                    for (int i = 3; i < p.length; i++) (i < 3 + n ? x.back : x.fwd).add(p[i]);
+                } else { // the old "url marker" format
+                    int i = l.lastIndexOf(' ');
+                    if (i <= 0) continue;
+                    current = l.substring(i + 1).equals("*");
+                    x.url = l.substring(0, i);
+                }
+                tabs.add(x);
+                show(x);
+                load(x, x.url);
+                if (current) sel = x;
+            }
+        } catch (Exception e) { }
+        if (sel != null) show(sel);
+        return !tabs.isEmpty();
     }
 
     void key(KeyStroke k, final Runnable r) {
@@ -109,6 +150,8 @@ public class Main extends Net<String> {
     JButton cbk, cfw;
     final W.Load lb = new W.Load();
     final JLabel hint = new JLabel(" ");
+    /** IRC: what you type here goes to the channel of the current tab */
+    final JTextField ircIn = new JTextField();
     final JPanel findBar = new JPanel(new BorderLayout(6, 0));
     final JTextField findField = new JTextField(24);
     final JLabel findCount = new JLabel();
@@ -143,7 +186,8 @@ public class Main extends Net<String> {
         cp.setLayout(new BorderLayout());
 
         int fs = num("fs", 16);
-        String sans = cl ? "SansSerif" : W.SANS, mono = cl ? "Monospaced" : W.MONO;
+        String own = set.getProperty("font", "").replace("'", "");
+        String sans = own.length() > 0 ? own : cl ? "SansSerif" : W.SANS, mono = cl ? "Monospaced" : W.MONO;
         final StyleSheet ss = new StyleSheet();
         ss.addStyleSheet(BASE);
         ss.addRule("body{font-family:'" + sans + "';font-size:" + fs + "pt} pre{font-family:'" + mono + "';font-size:" + Math.max(9, fs - 3) + "pt} h1{font-size:" + (fs + 10) + "pt;margin-bottom:6px} h2{font-size:" + (fs + 3) + "pt;margin-top:14px} h3{font-size:" + (fs + 1) + "pt} p{margin-top:4px;margin-bottom:4px}" + (cl ? "" : " a{text-decoration:none}"));
@@ -229,6 +273,14 @@ public class Main extends Net<String> {
         JPanel bottom = new JPanel(new BorderLayout());
         bottom.add(findBar, BorderLayout.NORTH);
         bottom.add(hint, BorderLayout.SOUTH);
+        bottom.add(ircIn, BorderLayout.CENTER);
+        ircIn.setFont(W.UI.deriveFont(14f));
+        ircIn.setBackground(cl ? Color.white : W.BAR);
+        ircIn.setForeground(cl ? Color.black : W.FG);
+        ircIn.setCaretColor(cl ? Color.black : W.FG);
+        ircIn.setBorder(BorderFactory.createEmptyBorder(8, 12, 8, 12));
+        ircIn.setVisible(t != null && t.irc != null);
+        if (ircIn.getActionListeners().length == 0) ircIn.addActionListener(e -> { if (t != null && t.irc != null) t.irc.say(ircIn.getText()); ircIn.setText(""); });
 
         cp.setBackground(cl ? Color.white : W.BG);
         cp.add(top, BorderLayout.NORTH);
@@ -254,7 +306,7 @@ public class Main extends Net<String> {
             {"Bookmark this page", (Runnable) () -> star()}, {"Bookmarks", (Runnable) () -> go("about:bookmarks")}, {"History", (Runnable) () -> go("about:history")},
             {"Subscribe / unsubscribe", (Runnable) () -> subscribe()}, {"Feeds", (Runnable) () -> go("about:feeds")}, null,
             {"Find in page", (Runnable) () -> find()}, {"Reload", (Runnable) () -> reload()}, {"Save page to file", (Runnable) () -> savePage()},
-            {"Copy link", (Runnable) () -> copy(cur)}, {"Set as home page", (Runnable) () -> { set.setProperty("home", cur == null ? "" : cur); saveSet(); }}, null,
+            {"Copy link", (Runnable) () -> copy(cur)}, {"Set as home page", (Runnable) () -> { set.setProperty("home", cur == null ? "" : clean(cur)); saveSet(); }}, null,
             {"Upload here (Titan)", (Runnable) () -> titanHere()}, {"Send Misfin mail", (Runnable) () -> go("misfin://")}, null,
             {"Settings", (Runnable) () -> settings()}};
         for (Object[] x : it) {
@@ -267,19 +319,46 @@ public class Main extends Net<String> {
     }
 
     void copy(String s) { Toolkit.getDefaultToolkit().getSystemClipboard().setContents(new java.awt.datatransfer.StringSelection(s == null ? "" : s), null); }
-    void back() { if (!t.back.isEmpty()) { t.fwd.add(cur); load(t, t.back.remove(t.back.size() - 1)); } }
-    void fwd() { if (!t.fwd.isEmpty()) { t.back.add(cur); load(t, t.fwd.remove(t.fwd.size() - 1)); } }
-    void reload() { if (cur != null) load(t, cur); }
+    void back() { if (!t.back.isEmpty()) { keep(t); t.fwd.add(cur); String u = t.back.remove(t.back.size() - 1); if (!cached(t, u)) load(t, u); } }
+    void fwd() { if (!t.fwd.isEmpty()) { keep(t); t.back.add(cur); String u = t.fwd.remove(t.fwd.size() - 1); if (!cached(t, u)) load(t, u); } }
+
+    // pages already seen in a tab come back from memory: back and forward never re-send a request
+    void keep(Tab x) {
+        if (x.url == null || x.html == null || x.to || x.busy || x.irc != null) return;
+        if (x == t && sc != null) x.y = sc.getViewport().getViewPosition().y;
+        if (x.pc.put(x.url, new Object[]{x.title, x.html, x.bg, x.mime, x.raw, x.y}) == null) x.pk.add(x.url);
+        if (x.pk.size() > 24) x.pc.remove(x.pk.remove(0));
+    }
+
+    boolean cached(Tab x, String u) {
+        Object[] c = x.pc.get(u);
+        if (c == null) return false;
+        x.gen++;
+        x.busy = false;
+        x.to = false;
+        x.url = u;
+        x.title = (String) c[0];
+        x.html = (String) c[1];
+        x.bg = (String) c[2];
+        x.mime = (String) c[3];
+        x.raw = (byte[]) c[4];
+        x.y = (Integer) c[5];
+        if (x == t) show(x); else strip();
+        return true;
+    }
+    void reload() { if (cur != null) { t.pc.remove(cur); load(t, cur); } }
     void star() {
         if (cur == null || cur.startsWith("about:")) return;
-        if (bm.containsKey(cur)) bm.remove(cur); else bm.put(cur, t.title);
+        String u = clean(cur);
+        if (bm.containsKey(u)) bm.remove(u); else bm.put(u, t.title);
         saveList("bookmarks", bm);
         upd();
     }
     void subscribe() {
         if (cur == null || cur.startsWith("about:")) return;
-        boolean had = sub.remove(cur) != null;
-        if (!had) sub.put(cur, t.title);
+        String u = clean(cur);
+        boolean had = sub.remove(u) != null;
+        if (!had) sub.put(u, t.title);
         saveList("sub", sub);
         msg(had ? "Unsubscribed from " + t.title : "Subscribed to " + t.title + ". New posts show up in Feeds.");
     }
@@ -297,7 +376,7 @@ public class Main extends Net<String> {
         if (classic()) { if (cbk != null) { cbk.setEnabled(!t.back.isEmpty()); cfw.setEnabled(!t.fwd.isEmpty()); } return; }
         bk.live(!t.back.isEmpty());
         fw.live(!t.fwd.isEmpty());
-        star.setText(cur != null && bm.containsKey(cur) ? "\u2605" : "\u2606");
+        star.setText(cur != null && bm.containsKey(clean(cur)) ? "\u2605" : "\u2606");
     }
 
     void loadList(String n, Map<String, String> m) {
@@ -321,7 +400,7 @@ public class Main extends Net<String> {
     }
 
     static String fix(String u) {
-        if (u.indexOf("://") < 0 && !u.startsWith("about:")) u = "gemini://" + u;
+        if (u.indexOf("://") < 0 && !u.startsWith("about:") && !u.startsWith("mailto:")) u = "gemini://" + u;
         return u;
     }
 
@@ -330,10 +409,11 @@ public class Main extends Net<String> {
         Tab x = new Tab();
         tabs.add(tabs.indexOf(t) + 1, x);
         show(x);
-        load(x, u);
+        load(x, u, true);
     }
 
     void close(Tab x) {
+        if (x.irc != null) { x.irc.quit(null); x.irc = null; }
         int i = tabs.indexOf(x);
         tabs.remove(x);
         if (tabs.isEmpty()) { t = null; newTab(home()); return; }
@@ -355,7 +435,10 @@ public class Main extends Net<String> {
         sc.getViewport().setBackground(c);
         pad(sc);
         final int y = x.y;
-        SwingUtilities.invokeLater(() -> sc.getViewport().setViewPosition(new Point(0, y)));
+        SwingUtilities.invokeLater(() -> sc.getViewport().setViewPosition(new Point(0, x.irc != null ? Integer.MAX_VALUE / 2 : y)));
+        ircIn.setVisible(x.irc != null);
+        ircIn.getParent().revalidate();
+        if (x.irc != null) ircIn.requestFocusInWindow();
         lb.busy(x.busy);
         strip();
         upd();
@@ -392,12 +475,17 @@ public class Main extends Net<String> {
 
     // ---- loading ----
     void go(String u) {
-        if (cur != null) t.back.add(cur);
-        t.fwd.clear();
-        load(t, u);
+        load(t, u, true);
     }
 
-    void load(final Tab x, final String u) {
+    void load(Tab x, String u) { load(x, u, false); }
+
+    void load(final Tab x, final String u, final boolean push) {
+        keep(x);
+        if (x.irc != null) { x.irc.quit(null); x.irc = null; }
+        if (u.startsWith("irc://") || u.startsWith("ircs://")) { irc(x, u, push); return; }
+        final String from = x.url;
+        final boolean[] pushed = {false};
         final int g = ++x.gen;
         x.busy = true;
         if (x == t) { bar.setText(u); lb.busy(true); }
@@ -416,24 +504,83 @@ public class Main extends Net<String> {
             SwingUtilities.invokeLater(() -> {
                 if (g != x.gen) return;
                 x.busy = false;
-                if (page == null) { if (x == t) { lb.busy(false); bar.setText(cur == null ? "" : cur); upd(); } return; }
+                if (page == null) { if (x == t) show(x); return; }
+                x.to = false;
+                if (push && !pushed[0] && from != null && !from.equals(fin[0])) { x.back.add(from); x.fwd.clear(); }
                 x.url = fin[0];
-                x.title = fin[1] != null ? fin[1] : x.url.replaceFirst("^[a-z]+://", "");
+                x.title = fin[1] != null ? fin[1] : clean(x.url).replaceFirst("^[a-z]+://", "");
                 x.html = page;
                 x.bg = fin[2];
                 x.raw = rb == null ? null : (byte[]) rb[0];
                 x.mime = rb == null ? null : (String) rb[1];
                 x.y = 0;
-                if (!x.url.startsWith("about:")) { hi.remove(x.url); hi.put(x.url, x.title); while (hi.size() > 300) hi.remove(hi.keySet().iterator().next()); saveList("history", hi); }
+                if (!x.url.startsWith("about:") && !SECRET.contains(x.url)) { hi.remove(x.url); hi.put(x.url, x.title); while (hi.size() > 300) hi.remove(hi.keySet().iterator().next()); saveList("history", hi); }
                 if (x == t) show(x); else strip();
             });
         }).start();
+        // nothing after 1 s: blank page; nothing after 5 s: give up and show the timeout page
+        javax.swing.Timer a1 = new javax.swing.Timer(1000, e -> { if (g == x.gen && x.busy && x == t) view.setText(""); });
+        javax.swing.Timer a5 = new javax.swing.Timer(5000, e -> {
+            if (g != x.gen || !x.busy) return;
+            // an answer that turns up later still replaces this page (same gen)
+            x.busy = false;
+            x.to = true;
+            if (push && from != null && !from.equals(u)) { x.back.add(from); x.fwd.clear(); pushed[0] = true; }
+            x.url = u;
+            x.title = "Timed out";
+            x.html = gem(timedOut(u), u, false, new String[5], null);
+            x.bg = null;
+            x.raw = null;
+            x.mime = null;
+            x.y = 0;
+            if (x == t) show(x); else strip();
+        });
+        a1.setRepeats(false); a5.setRepeats(false); a1.start(); a5.start();
+    }
+
+    /** an IRC channel lives in its tab: the page is the chat log, the box under it sends */
+    void irc(final Tab x, String u, boolean push) {
+        x.gen++;
+        x.busy = false;
+        x.to = false;
+        if (push && x.url != null && !x.url.equals(u)) { x.back.add(x.url); x.fwd.clear(); }
+        x.url = u;
+        x.raw = null;
+        x.mime = null;
+        x.bg = null;
+        x.y = 0;
+        hi.remove(u); hi.put(u, u); saveList("history", hi);
+        final StringBuilder lg = x.log;
+        lg.setLength(0);
+        String n = set.getProperty("nick");
+        if (n == null) { set.setProperty("nick", n = "tsubu" + (100 + new Random().nextInt(900))); saveSet(); }
+        final t.c.Irc[] me = {null};
+        me[0] = x.irc = new t.c.Irc(this, u, n) {
+            protected void line(String who, String msg, int k) {
+                java.util.Calendar c = java.util.Calendar.getInstance();
+                StringBuilder s = new StringBuilder("<div><font color='#888888'>").append(String.format("%02d:%02d", c.get(11), c.get(12))).append("</font> ");
+                if (who == null) s.append("<i><font color='#888888'>").append(esc(msg)).append("</font></i>");
+                else s.append("<b><font color='").append(k == 2 ? (classic() ? "#000000" : W.hex(W.FG)) : accent()).append("'>").append(k == 3 ? "* " : "").append(esc(who)).append("</font></b> ").append(k == 4 ? "<b>" + esc(msg) + "</b>" : esc(msg));
+                s.append("</div>");
+                ui(() -> {
+                    if (x.irc != me[0]) return;
+                    lg.append(s);
+                    if (lg.length() > 120000) lg.delete(0, Math.max(0, lg.indexOf("<div", lg.length() - 90000)));
+                    x.html = page("<div style='font-family:" + W.UI.getFamily() + "'>" + lg + "</div>", null);
+                    if (x == t) { boolean end = sc.getVerticalScrollBar().getValue() + sc.getViewport().getHeight() + 80 >= view.getHeight(); view.setText(x.html); if (end) SwingUtilities.invokeLater(() -> sc.getViewport().setViewPosition(new Point(0, Math.max(0, view.getHeight() - sc.getViewport().getHeight())))); }
+                });
+            }
+        };
+        x.title = x.irc.chan != null ? x.irc.chan : x.irc.host;
+        x.html = page("", null);
+        if (x == t) show(x); else strip();
+        x.irc.start();
     }
 
     void pinChanged(Tab x, String u, String[] p) {
         if (JOptionPane.showConfirmDialog(f, "The certificate of " + p[1] + " has changed.\n\nPinned: " + p[2] + "\nNow:    " + p[3] + "\n\nTrust the new one?", "Certificate changed", JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE) == JOptionPane.YES_OPTION) {
             pin(p[1], p[3]);
-            load(x, u);
+            load(x, u, true);
         } else { x.busy = false; if (x == t) lb.busy(false); }
     }
 
@@ -442,6 +589,15 @@ public class Main extends Net<String> {
 
     String imgTag(byte[] b) {
         try {
+            try (javax.imageio.stream.ImageInputStream is = javax.imageio.ImageIO.createImageInputStream(new ByteArrayInputStream(b))) {
+                Iterator<javax.imageio.ImageReader> rs = javax.imageio.ImageIO.getImageReaders(is);
+                if (!rs.hasNext()) return null;
+                javax.imageio.ImageReader rd = rs.next();
+                rd.setInput(is);
+                long px = (long) rd.getWidth(0) * rd.getHeight(0);
+                rd.dispose();
+                if (px > 24000000) return null; // decoding it could run out of memory
+            }
             java.awt.image.BufferedImage im = javax.imageio.ImageIO.read(new ByteArrayInputStream(b));
             if (im == null) return null;
             File tf = File.createTempFile("tsubu", ".img");
@@ -450,7 +606,7 @@ public class Main extends Net<String> {
             int w = im.getWidth(), h = im.getHeight();
             if (w > 760) { h = h * 760 / w; w = 760; }
             return "<img src='" + tf.toURI() + "' width='" + w + "' height='" + h + "'>";
-        } catch (Exception e) { return null; }
+        } catch (Throwable e) { return null; }
     }
 
     void img(final Tab x, final String u) {
@@ -486,10 +642,10 @@ public class Main extends Net<String> {
         findField.selectAll();
     }
     void endFind() { findBar.setVisible(false); view.getHighlighter().removeAllHighlights(); view.requestFocusInWindow(); f.revalidate(); }
-    String docText() { try { return view.getDocument().getText(0, view.getDocument().getLength()).toLowerCase(); } catch (Exception e) { return ""; } }
+    String docText() { try { return low(view.getDocument().getText(0, view.getDocument().getLength())); } catch (Exception e) { return ""; } }
     void mark() {
         view.getHighlighter().removeAllHighlights();
-        String q = findField.getText().toLowerCase();
+        String q = low(findField.getText());
         if (q.length() == 0) { findCount.setText(""); return; }
         String d = docText();
         javax.swing.text.Highlighter.HighlightPainter all = new javax.swing.text.DefaultHighlighter.DefaultHighlightPainter(new Color(W.AC.getRed(), W.AC.getGreen(), W.AC.getBlue(), 90));
@@ -503,7 +659,7 @@ public class Main extends Net<String> {
         findCount.setText(n == 0 ? "no matches" : (me > 0 ? me + " / " : "") + n);
     }
     void findNext() {
-        String q = findField.getText().toLowerCase();
+        String q = low(findField.getText());
         String d = docText();
         int i = d.indexOf(q, findAt + 1);
         if (i < 0) i = d.indexOf(q);
@@ -738,10 +894,14 @@ public class Main extends Net<String> {
     }
 
     protected String about(String u, String[] fin) {
-        if (u.startsWith("about:forget?")) { pins.remove(u.substring(13)); savePins(); return text("Forgot certificate for " + u.substring(13)); }
+        if (u.startsWith("about:forget?")) {
+            String p = "about:forget?" + TOKEN + "&";
+            if (!u.startsWith(p)) return text("This link has expired or did not come from tsubu.");
+            pins.remove(u.substring(p.length())); savePins(); return text("Forgot certificate for " + u.substring(p.length()));
+        }
         if (u.equals("about:bookmarks")) { fin[1] = "Bookmarks"; return gem("# Bookmarks\n\n" + (bm.isEmpty() ? "No bookmarks yet. Press \u2606 or Ctrl+D on a page.\n" : lst(bm, false)), u, false, fin, null); }
-        if (u.equals("about:history")) { fin[1] = "History"; return gem("# History\n\n=> about:clearhistory Clear history\n\n" + lst(hi, true), u, false, fin, null); }
-        if (u.equals("about:clearhistory")) { hi.clear(); saveList("history", hi); return text("History cleared."); }
+        if (u.equals("about:history")) { fin[1] = "History"; return gem("# History\n\n=> about:clearhistory?" + TOKEN + " Clear history\n\n" + lst(hi, true), u, false, fin, null); }
+        if (u.equals("about:clearhistory?" + TOKEN)) { hi.clear(); saveList("history", hi); return text("History cleared."); }
         if (u.equals("about:feeds")) { fin[1] = "Feeds"; return gem(feeds(), u, false, fin, null); }
         fin[1] = "tsubu";
         HashMap<String, String> hs = pst(res0("home.gmi.style"));
@@ -764,7 +924,10 @@ public class Main extends Net<String> {
             if (a == null) { idle(); return; }
             int q = u.indexOf('?');
             String b = q < 0 ? u : u.substring(0, q);
-            go(u.startsWith("gopher:") ? b + "%09" + enc(a) : b + "?" + enc(a));
+            if (u.startsWith("gopher:") && b.indexOf("%09") > 0) b = b.substring(0, b.indexOf("%09"));
+            String to = u.startsWith("gopher:") ? b + "%09" + enc(a.replace('\n', ' ')) : b + "?" + enc(a);
+            if (secret) SECRET.add(to);
+            go(to);
         });
     }
 
@@ -775,7 +938,7 @@ public class Main extends Net<String> {
             if (JOptionPane.showConfirmDialog(f, new Object[]{meta, " ", "Create an identity for " + host + "?", "Name (CN)", cn}, "Certificate requested", JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE) != JOptionPane.OK_OPTION) return;
             try {
                 Ids.create("id:" + host, cn.getText().trim().replaceAll("[,=+<>#;\"\\\\]", ""));
-                load(t, u);
+                load(t, u, true);
             } catch (Exception e) { msg("Could not create identity: " + e); }
         });
     }
@@ -855,7 +1018,10 @@ public class Main extends Net<String> {
     protected void external(final String u) {
         ui(() -> {
             idle();
-            try { Desktop.getDesktop().browse(new java.net.URI(u)); } catch (Exception e) { copy(u); msg("Can't open " + u + " here. The link is copied."); }
+            try {
+                if (!u.matches("(?i)(https?://|mailto:).*")) throw new Exception("scheme not allowed");
+                Desktop.getDesktop().browse(new java.net.URI(u));
+            } catch (Exception e) { copy(u); msg("Can't open " + u + " here. The link is copied."); }
         });
     }
 
@@ -885,7 +1051,11 @@ public class Main extends Net<String> {
         final JCheckBox gsm = new JCheckBox("Also look for undeclared .gmi.style files", gsMode() == 1);
         final JCheckBox cl = new JCheckBox("Classic Swing look (plain Metal, default fonts)", classic());
         final JTextField hm = new JTextField(set.getProperty("home", ""), 26);
-        Object[][] rows = {{"Text size", fs}, {"Theme", th}, {"Accent", ac}, {"Gemstyle", gs}, {"", gsm}, {"Look", cl}, {"Home page", hm}};
+        final JComboBox<String> ff = new JComboBox<>(GraphicsEnvironment.getLocalGraphicsEnvironment().getAvailableFontFamilyNames());
+        ff.insertItemAt("Auto", 0);
+        ff.setSelectedIndex(0);
+        ff.setSelectedItem(set.getProperty("font", "")); // stays on Auto when unset or no longer installed
+        Object[][] rows = {{"Font", ff}, {"Text size", fs}, {"Theme", th}, {"Accent", ac}, {"Gemstyle", gs}, {"", gsm}, {"Look", cl}, {"Home page", hm}};
         int y = 0;
         for (Object[] r : rows) {
             c.gridx = 0; c.gridy = y; p.add(new JLabel((String) r[0]), c);
@@ -900,6 +1070,7 @@ public class Main extends Net<String> {
         c.gridx = 1; c.gridy = y++; p.add(more, c);
         JButton ok = new JButton("Save"), cancel = new JButton("Cancel");
         ok.addActionListener(e -> {
+            set.setProperty("font", ff.getSelectedIndex() > 0 ? (String) ff.getSelectedItem() : "");
             set.setProperty("fs", String.valueOf(fs.getValue()));
             set.setProperty("th", String.valueOf(th.getSelectedIndex()));
             set.setProperty("ac", String.valueOf(ac.getSelectedIndex()));
@@ -936,6 +1107,8 @@ public class Main extends Net<String> {
         if (r == 0 && l.getSelectedValuesList().size() > 0) { for (String k : l.getSelectedValuesList()) pins.remove(k); savePins(); certs(w); }
     }
 
+    boolean sure(Window w, String s) { return JOptionPane.showConfirmDialog(w, s, "tsubu", JOptionPane.OK_CANCEL_OPTION, JOptionPane.WARNING_MESSAGE) == JOptionPane.OK_OPTION; }
+
     void ids(Window w) {
         final DefaultListModel<String> m = new DefaultListModel<>();
         for (String a : Ids.list()) m.addElement(a.replaceFirst("^id:", "") + "  \u2014  " + Ids.who(a));
@@ -947,6 +1120,7 @@ public class Main extends Net<String> {
             if (r == 0) {
                 JTextField h = new JTextField(cur != null && cur.startsWith("gemini://") ? cur.substring(9).replaceAll("[/:].*", "") : "", 24), cn = new JTextField(20);
                 if (JOptionPane.showConfirmDialog(w, new Object[]{"Host", h, "Name (CN)", cn}, "New identity", JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE) == JOptionPane.OK_OPTION && h.getText().trim().length() > 0)
+                    if (!Ids.list().contains("id:" + h.getText().trim()) || sure(w, "Replace the existing identity? The old key cannot be recovered."))
                     Ids.create("id:" + h.getText().trim(), cn.getText().trim().replaceAll("[,=+<>#;\"\\\\]", ""));
                 ids(w);
             } else if (r == 1) {
@@ -954,11 +1128,12 @@ public class Main extends Net<String> {
                 if (c.showOpenDialog(w) == JFileChooser.APPROVE_OPTION) {
                     String pem = new String(java.nio.file.Files.readAllBytes(c.getSelectedFile().toPath()), "UTF-8");
                     String h = JOptionPane.showInputDialog(w, "Use it for which host? (\"misfin\" = sender for Misfin mail)", "misfin");
-                    if (h != null && h.trim().length() > 0) msg("Imported identity: " + Ids.importPem(pem, "id:" + h.trim()));
+                    if (h != null && h.trim().length() > 0 && (!Ids.list().contains("id:" + h.trim()) || sure(w, "Replace the existing identity? The old key cannot be recovered."))) msg("Imported identity: " + Ids.importPem(pem, "id:" + h.trim()));
                 }
                 ids(w);
             } else if (r == 2 && l.getSelectedIndex() >= 0) {
-                java.util.List<String> al = Ids.list(); for (int i : l.getSelectedIndices()) Ids.delete(al.get(i));
+                java.util.List<String> al = Ids.list();
+                if (sure(w, "Delete the selected identities? The keys cannot be recovered.")) for (int i : l.getSelectedIndices()) Ids.delete(al.get(i));
                 ids(w);
             }
         } catch (Exception e) { msg("Identity error: " + e); }

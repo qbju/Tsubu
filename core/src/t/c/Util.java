@@ -7,6 +7,27 @@ import java.net.*;
 public final class Util {
     private Util() { }
 
+    /** host (no brackets) of a URL; works for non-ASCII and "_" names, where URI.getHost() is null */
+    public static String host(String u) {
+        String a = u.substring(u.indexOf("://") + 3).split("[/?#]", 2)[0];
+        int c = a.lastIndexOf(':');
+        if (c > a.lastIndexOf(']')) a = a.substring(0, c);
+        return a.startsWith("[") ? a.substring(1, a.length() - 1) : a;
+    }
+
+    public static int port(String u, int d) {
+        String a = u.substring(u.indexOf("://") + 3).split("[/?#]", 2)[0];
+        int c = a.lastIndexOf(':');
+        return c > a.lastIndexOf(']') && c + 1 < a.length() ? Integer.parseInt(a.substring(c + 1)) : d;
+    }
+
+    /** lower case that keeps every index in place (String.toLowerCase can change the length) */
+    public static String low(String s) {
+        char[] c = s.toCharArray();
+        for (int i = 0; i < c.length; i++) c[i] = Character.toLowerCase(c[i]);
+        return new String(c);
+    }
+
     public static boolean isImg(String u) {
         int q = u.indexOf('?');
         String x = (q < 0 ? u : u.substring(0, q)).toLowerCase();
@@ -37,6 +58,7 @@ public final class Util {
     public static String res(String base, String l) {
         int s = base.indexOf("://");
         if (s > 0 && base.indexOf('/', s + 3) < 0) { int q = base.indexOf('?'); base = q < 0 ? base + "/" : base.substring(0, q) + "/" + base.substring(q); }
+        if (l.startsWith("?")) return base.replaceFirst("[?#].*", "") + l.replace(" ", "%20");
         try { return new URI(base.replace(" ", "%20")).resolve(l.replace(" ", "%20")).toString(); } catch (Exception e) { return l; }
     }
 
@@ -44,7 +66,10 @@ public final class Util {
         ByteArrayOutputStream o = new ByteArrayOutputStream();
         byte[] b = new byte[8192];
         int n;
-        while ((n = in.read(b)) > 0 && o.size() < 8 << 20) o.write(b, 0, n);
+        while ((n = in.read(b)) > 0) {
+            if (o.size() + n > 8 << 20) throw new IOException("Larger than 8 MB");
+            o.write(b, 0, n);
+        }
         return o.toByteArray();
     }
 

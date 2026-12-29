@@ -83,10 +83,17 @@ abstract class N extends B {
     java.util.HashMap<String, String> gemstyle(String u, String meta, boolean[] n, byte[] body) { return net.gemstyle(u, meta, n, body); }
 
     CharSequence about(String u, String[] fin) {
-        if (u.startsWith("about:forget?")) { sp.edit().remove(u.substring(13)).apply(); return "Forgot certificate for " + u.substring(13); }
+        if (u.startsWith("about:forget?")) {
+            String p = "about:forget?" + Net.TOKEN + "&";
+            if (!u.startsWith(p)) return "This link has expired or did not come from tsubu.";
+            String k = u.substring(p.length()), v = k.indexOf(':') > 0 ? sp.getString(k, null) : null;
+            if (v == null || v.length() != 64) return "No certificate stored for " + k;
+            sp.edit().remove(k).apply();
+            return "Forgot certificate for " + k;
+        }
         if (u.equals("about:bookmarks")) { fin[1] = "Bookmarks"; return gem("# Bookmarks\n\n" + lst("bm", "=> ", "\n"), u, false, null, null); }
-        if (u.equals("about:history")) { fin[1] = "History"; return gem("# History\n\n=> about:clearhistory Clear history\n\n" + lst("hi", "=> ", "\n"), u, false, null, null); }
-        if (u.equals("about:clearhistory")) { sp.edit().remove("hi").apply(); return "History cleared."; }
+        if (u.equals("about:history")) { fin[1] = "History"; return gem("# History\n\n=> about:clearhistory?" + Net.TOKEN + " Clear history\n\n" + lst("hi", "=> ", "\n"), u, false, null, null); }
+        if (u.equals("about:clearhistory?" + Net.TOKEN)) { sp.edit().remove("hi").apply(); return "History cleared."; }
         if (u.equals("about:feeds")) { fin[1] = "Feeds"; return gem(feeds(), u, false, null, null); }
         fin[1] = "tsubu";
         java.util.HashMap<String, String> hs = sp.getBoolean("gs", true) ? pst(as("home.gmi.style")) : null;
