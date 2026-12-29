@@ -87,7 +87,7 @@ public class Main extends Net<String> {
         key(KeyStroke.getKeyStroke(KeyEvent.VK_TAB, InputEvent.CTRL_DOWN_MASK | InputEvent.SHIFT_DOWN_MASK), () -> show(tabs.get((tabs.indexOf(t) + tabs.size() - 1) % tabs.size())));
         f.addWindowListener(new WindowAdapter() { public void windowClosing(WindowEvent e) {
             LinkedHashMap<String, String> o = new LinkedHashMap<>();
-            for (Tab x : tabs) if (x.url != null) o.put(x.url, x == t ? "*" : "-");
+            for (Tab x : tabs) if (x.url != null) o.put(clean(x.url), x == t ? "*" : "-");
             saveList("tabs", o);
         } });
         f.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
@@ -256,7 +256,7 @@ public class Main extends Net<String> {
             {"Bookmark this page", (Runnable) () -> star()}, {"Bookmarks", (Runnable) () -> go("about:bookmarks")}, {"History", (Runnable) () -> go("about:history")},
             {"Subscribe / unsubscribe", (Runnable) () -> subscribe()}, {"Feeds", (Runnable) () -> go("about:feeds")}, null,
             {"Find in page", (Runnable) () -> find()}, {"Reload", (Runnable) () -> reload()}, {"Save page to file", (Runnable) () -> savePage()},
-            {"Copy link", (Runnable) () -> copy(cur)}, {"Set as home page", (Runnable) () -> { set.setProperty("home", cur == null ? "" : cur); saveSet(); }}, null,
+            {"Copy link", (Runnable) () -> copy(cur)}, {"Set as home page", (Runnable) () -> { set.setProperty("home", cur == null ? "" : clean(cur)); saveSet(); }}, null,
             {"Upload here (Titan)", (Runnable) () -> titanHere()}, {"Send Misfin mail", (Runnable) () -> go("misfin://")}, null,
             {"Settings", (Runnable) () -> settings()}};
         for (Object[] x : it) {
@@ -299,14 +299,16 @@ public class Main extends Net<String> {
     void reload() { if (cur != null) { t.pc.remove(cur); load(t, cur); } }
     void star() {
         if (cur == null || cur.startsWith("about:")) return;
-        if (bm.containsKey(cur)) bm.remove(cur); else bm.put(cur, t.title);
+        String u = clean(cur);
+        if (bm.containsKey(u)) bm.remove(u); else bm.put(u, t.title);
         saveList("bookmarks", bm);
         upd();
     }
     void subscribe() {
         if (cur == null || cur.startsWith("about:")) return;
-        boolean had = sub.remove(cur) != null;
-        if (!had) sub.put(cur, t.title);
+        String u = clean(cur);
+        boolean had = sub.remove(u) != null;
+        if (!had) sub.put(u, t.title);
         saveList("sub", sub);
         msg(had ? "Unsubscribed from " + t.title : "Subscribed to " + t.title + ". New posts show up in Feeds.");
     }
@@ -324,7 +326,7 @@ public class Main extends Net<String> {
         if (classic()) { if (cbk != null) { cbk.setEnabled(!t.back.isEmpty()); cfw.setEnabled(!t.fwd.isEmpty()); } return; }
         bk.live(!t.back.isEmpty());
         fw.live(!t.fwd.isEmpty());
-        star.setText(cur != null && bm.containsKey(cur) ? "\u2605" : "\u2606");
+        star.setText(cur != null && bm.containsKey(clean(cur)) ? "\u2605" : "\u2606");
     }
 
     void loadList(String n, Map<String, String> m) {
@@ -348,7 +350,7 @@ public class Main extends Net<String> {
     }
 
     static String fix(String u) {
-        if (u.indexOf("://") < 0 && !u.startsWith("about:")) u = "gemini://" + u;
+        if (u.indexOf("://") < 0 && !u.startsWith("about:") && !u.startsWith("mailto:")) u = "gemini://" + u;
         return u;
     }
 
@@ -357,7 +359,7 @@ public class Main extends Net<String> {
         Tab x = new Tab();
         tabs.add(tabs.indexOf(t) + 1, x);
         show(x);
-        load(x, u);
+        load(x, u, true);
     }
 
     void close(Tab x) {
@@ -419,13 +421,15 @@ public class Main extends Net<String> {
 
     // ---- loading ----
     void go(String u) {
-        if (cur != null) t.back.add(cur);
-        t.fwd.clear();
-        load(t, u);
+        load(t, u, true);
     }
 
-    void load(final Tab x, final String u) {
+    void load(Tab x, String u) { load(x, u, false); }
+
+    void load(final Tab x, final String u, final boolean push) {
         keep(x);
+        final String from = x.url;
+        final boolean[] pushed = {false};
         final int g = ++x.gen;
         x.busy = true;
         if (x == t) { bar.setText(u); lb.busy(true); }
@@ -444,16 +448,17 @@ public class Main extends Net<String> {
             SwingUtilities.invokeLater(() -> {
                 if (g != x.gen) return;
                 x.busy = false;
-                x.to = false;
                 if (page == null) { if (x == t) { lb.busy(false); bar.setText(cur == null ? "" : cur); upd(); } return; }
+                x.to = false;
+                if (push && !pushed[0] && from != null && !from.equals(fin[0])) { x.back.add(from); x.fwd.clear(); }
                 x.url = fin[0];
-                x.title = fin[1] != null ? fin[1] : x.url.replaceFirst("^[a-z]+://", "");
+                x.title = fin[1] != null ? fin[1] : clean(x.url).replaceFirst("^[a-z]+://", "");
                 x.html = page;
                 x.bg = fin[2];
                 x.raw = rb == null ? null : (byte[]) rb[0];
                 x.mime = rb == null ? null : (String) rb[1];
                 x.y = 0;
-                if (!x.url.startsWith("about:")) { hi.remove(x.url); hi.put(x.url, x.title); while (hi.size() > 300) hi.remove(hi.keySet().iterator().next()); saveList("history", hi); }
+                if (!x.url.startsWith("about:") && !SECRET.contains(x.url)) { hi.remove(x.url); hi.put(x.url, x.title); while (hi.size() > 300) hi.remove(hi.keySet().iterator().next()); saveList("history", hi); }
                 if (x == t) show(x); else strip();
             });
         }).start();
@@ -464,6 +469,7 @@ public class Main extends Net<String> {
             // an answer that turns up later still replaces this page (same gen)
             x.busy = false;
             x.to = true;
+            if (push && from != null && !from.equals(u)) { x.back.add(from); x.fwd.clear(); pushed[0] = true; }
             x.url = u;
             x.title = "Timed out";
             x.html = gem(timedOut(u), u, false, new String[5], null);
@@ -479,7 +485,7 @@ public class Main extends Net<String> {
     void pinChanged(Tab x, String u, String[] p) {
         if (JOptionPane.showConfirmDialog(f, "The certificate of " + p[1] + " has changed.\n\nPinned: " + p[2] + "\nNow:    " + p[3] + "\n\nTrust the new one?", "Certificate changed", JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE) == JOptionPane.YES_OPTION) {
             pin(p[1], p[3]);
-            load(x, u);
+            load(x, u, true);
         } else { x.busy = false; if (x == t) lb.busy(false); }
     }
 
@@ -784,10 +790,14 @@ public class Main extends Net<String> {
     }
 
     protected String about(String u, String[] fin) {
-        if (u.startsWith("about:forget?")) { pins.remove(u.substring(13)); savePins(); return text("Forgot certificate for " + u.substring(13)); }
+        if (u.startsWith("about:forget?")) {
+            String p = "about:forget?" + TOKEN + "&";
+            if (!u.startsWith(p)) return text("This link has expired or did not come from tsubu.");
+            pins.remove(u.substring(p.length())); savePins(); return text("Forgot certificate for " + u.substring(p.length()));
+        }
         if (u.equals("about:bookmarks")) { fin[1] = "Bookmarks"; return gem("# Bookmarks\n\n" + (bm.isEmpty() ? "No bookmarks yet. Press \u2606 or Ctrl+D on a page.\n" : lst(bm, false)), u, false, fin, null); }
-        if (u.equals("about:history")) { fin[1] = "History"; return gem("# History\n\n=> about:clearhistory Clear history\n\n" + lst(hi, true), u, false, fin, null); }
-        if (u.equals("about:clearhistory")) { hi.clear(); saveList("history", hi); return text("History cleared."); }
+        if (u.equals("about:history")) { fin[1] = "History"; return gem("# History\n\n=> about:clearhistory?" + TOKEN + " Clear history\n\n" + lst(hi, true), u, false, fin, null); }
+        if (u.equals("about:clearhistory?" + TOKEN)) { hi.clear(); saveList("history", hi); return text("History cleared."); }
         if (u.equals("about:feeds")) { fin[1] = "Feeds"; return gem(feeds(), u, false, fin, null); }
         fin[1] = "tsubu";
         HashMap<String, String> hs = pst(res0("home.gmi.style"));
@@ -810,7 +820,9 @@ public class Main extends Net<String> {
             if (a == null) { idle(); return; }
             int q = u.indexOf('?');
             String b = q < 0 ? u : u.substring(0, q);
-            go(u.startsWith("gopher:") ? b + "%09" + enc(a) : b + "?" + enc(a));
+            String to = u.startsWith("gopher:") ? b + "%09" + enc(a) : b + "?" + enc(a);
+            if (secret) SECRET.add(to);
+            go(to);
         });
     }
 
@@ -821,7 +833,7 @@ public class Main extends Net<String> {
             if (JOptionPane.showConfirmDialog(f, new Object[]{meta, " ", "Create an identity for " + host + "?", "Name (CN)", cn}, "Certificate requested", JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE) != JOptionPane.OK_OPTION) return;
             try {
                 Ids.create("id:" + host, cn.getText().trim().replaceAll("[,=+<>#;\"\\\\]", ""));
-                load(t, u);
+                load(t, u, true);
             } catch (Exception e) { msg("Could not create identity: " + e); }
         });
     }
@@ -901,7 +913,10 @@ public class Main extends Net<String> {
     protected void external(final String u) {
         ui(() -> {
             idle();
-            try { Desktop.getDesktop().browse(new java.net.URI(u)); } catch (Exception e) { copy(u); msg("Can't open " + u + " here. The link is copied."); }
+            try {
+                if (!u.matches("(?i)(https?://|mailto:).*")) throw new Exception("scheme not allowed");
+                Desktop.getDesktop().browse(new java.net.URI(u));
+            } catch (Exception e) { copy(u); msg("Can't open " + u + " here. The link is copied."); }
         });
     }
 

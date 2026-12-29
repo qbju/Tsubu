@@ -1,5 +1,6 @@
 package t.s;
 
+import t.c.Net;
 import static t.c.Util.*;
 
 import android.app.Activity;
@@ -66,14 +67,14 @@ abstract class U extends R {
                     case -1: cur.nav = true; cur.pc.remove(u); go(u); break;
                     case 0: newTab("about:bookmarks"); break;
                     case 1: newTab("about:history"); break;
-                    case 2: if (sb) del("sub", u); else put("sub", u, ti, 9999); break;
+                    case 2: if (sb) del("sub", u); else put("sub", Net.clean(u), Net.SECRET.contains(u) ? null : ti, 9999); break;
                     case 3: newTab("about:feeds"); break;
                     case 4: find(); break;
                     case 5: if (gm) titan("titan" + u.substring(6)); break;
                     case 6: go("misfin://"); break;
                     case 7: save(); break;
                     case 8: startActivity(Intent.createChooser(new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, u), null)); break;
-                    case 9: sp.edit().putString("home", u).apply(); break;
+                    case 9: sp.edit().putString("home", Net.clean(u)).apply(); break;
                     default: settings();
                 }
             }
@@ -103,6 +104,7 @@ abstract class U extends R {
                 fi = i;
                 ((android.text.Spannable) cur.body).setSpan(hl, i, i + q.length(), 33);
                 tv.setText(cur.body);
+                cur.lim = cur.body.length();
                 final int o = i;
                 tv.post(new Runnable() { public void run() { if (tv.getLayout() != null) sv.smoothScrollTo(0, Math.max(0, tv.getLayout().getLineTop(tv.getLayout().getLineForOffset(o)) - 80 * dp)); } });
             }
@@ -234,6 +236,7 @@ abstract class U extends R {
 
     void settings() {
         final android.content.SharedPreferences.Editor ed = sp.edit();
+        final String before = look();
         final android.app.Dialog dl = new android.app.Dialog(this, android.R.style.Theme_DeviceDefault_NoActionBar);
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
@@ -347,12 +350,15 @@ abstract class U extends R {
             public void onDismiss(android.content.DialogInterface d) {
                 String h = hp.getText().toString().trim();
                 ed.putBoolean("gs", gs.isChecked()).putString("home", h.length() > 0 ? h : "about:home").commit();
-                t.c.Net.SC.clear();
+                if (look().equals(before)) return;
+                Net.SC.clear();
                 recreate();
             }
         });
         dl.show();
     }
+
+    String look() { return sp.getInt("fs", 16) + " " + sp.getInt("th", 0) + " " + sp.getInt("ac", 0) + " " + sp.getBoolean("gs", true) + " " + sp.getInt("gsm", 0); }
 
     void pins() {
         final ArrayList<String> k = new ArrayList<>();
@@ -388,7 +394,9 @@ abstract class U extends R {
                         String b = i < 0 ? base : base.substring(0, i);
                         int k = b.indexOf("%09");
                         if (!spartan && b.startsWith("gopher") && k > 0) b = b.substring(0, k);
-                        go(!spartan && b.startsWith("gopher") ? b + "%09" + q : b + "?" + q);
+                        String to = !spartan && b.startsWith("gopher") ? b + "%09" + q : b + "?" + q;
+                        if (secret) Net.SECRET.add(to);
+                        go(to);
                     }
                 };
                 e.setOnEditorActionListener(new TextView.OnEditorActionListener() {

@@ -20,6 +20,13 @@ public abstract class Net<D> implements X509TrustManager {
     public String gask;
     static final HashMap<String, SSLContext> CTX = new HashMap<>();
     public static final HashMap<String, String> SC = new HashMap<>();
+    /** proves that an about: action link was made by tsubu itself, not by a remote page */
+    public static final String TOKEN = Long.toHexString(new java.security.SecureRandom().nextLong());
+    /** URLs carrying a sensitive (status 11) answer: never write their query to disk */
+    public static final java.util.Set<String> SECRET = java.util.Collections.synchronizedSet(new java.util.HashSet<String>());
+    public static String clean(String u) {
+        return u != null && SECRET.contains(u) && u.indexOf('?') >= 0 ? u.substring(0, u.indexOf('?')) : u;
+    }
 
     // ---- what the host provides ----
     protected abstract D text(String s);
@@ -65,8 +72,21 @@ public abstract class Net<D> implements X509TrustManager {
     public SSLSocket ssl(Socket raw, String host, int port, String al) throws Exception {
         KeyManager km = key(al);
         String ck = km != null ? al : "";
+        final String k = host + ":" + port, old = pin(k);
+        final String[] seen = {null};
         SSLContext ctx;
-        synchronized (CTX) {
+        if (km != null && old != null) {
+            // the client certificate goes out during the handshake, so the pin must be checked inside it
+            ctx = SSLContext.getInstance("TLS");
+            ctx.init(new KeyManager[]{km}, new TrustManager[]{new X509TrustManager() {
+                public void checkClientTrusted(X509Certificate[] c, String a) { }
+                public void checkServerTrusted(X509Certificate[] c, String a) throws java.security.cert.CertificateException {
+                    String f = print(c[0]);
+                    if (!old.equals(f)) { seen[0] = f; throw new java.security.cert.CertificateException("pin mismatch"); }
+                }
+                public X509Certificate[] getAcceptedIssuers() { return new X509Certificate[0]; }
+            }}, null);
+        } else synchronized (CTX) {
             ctx = CTX.get(ck);
             if (ctx == null) {
                 ctx = SSLContext.getInstance("TLS");
@@ -75,26 +95,37 @@ public abstract class Net<D> implements X509TrustManager {
             }
         }
         SSLSocket so = (SSLSocket) ctx.getSocketFactory().createSocket(raw, host, port, true);
-        so.startHandshake();
-        X509Certificate cert = (X509Certificate) so.getSession().getPeerCertificates()[0];
-        byte[] dg = MessageDigest.getInstance("SHA-256").digest(cert.getEncoded());
-        StringBuilder fp = new StringBuilder();
-        for (byte x : dg) fp.append(Integer.toHexString((x & 0xff) | 0x100).substring(1));
-        String k = host + ":" + port, old = pin(k);
-        if (old == null) pin(k, fp.toString());
-        else if (!old.equals(fp.toString())) { so.close(); throw new Exception("PIN\n" + k + "\n" + old + "\n" + fp); }
+        try { so.startHandshake(); } catch (IOException e) {
+            so.close();
+            if (seen[0] != null) throw new Exception("PIN\n" + k + "\n" + old + "\n" + seen[0]);
+            throw e;
+        }
+        String fp = print((X509Certificate) so.getSession().getPeerCertificates()[0]);
+        if (old == null) pin(k, fp);
+        else if (!old.equals(fp)) { so.close(); throw new Exception("PIN\n" + k + "\n" + old + "\n" + fp); }
         return so;
+    }
+
+    static String print(X509Certificate cert) throws java.security.cert.CertificateException {
+        try {
+            byte[] dg = MessageDigest.getInstance("SHA-256").digest(cert.getEncoded());
+            StringBuilder fp = new StringBuilder();
+            for (byte x : dg) fp.append(Integer.toHexString((x & 0xff) | 0x100).substring(1));
+            return fp.toString();
+        } catch (java.security.NoSuchAlgorithmException e) { throw new java.security.cert.CertificateException(e); }
     }
 
     /** a resource's bytes with no UI (inline images), null if not 2x */
     public byte[] raw(String u) throws Exception {
         URI x = new URI(u);
         boolean g = u.startsWith("gemini:"), go = u.startsWith("gopher:");
-        int port = x.getPort() < 0 ? (g ? 1965 : go ? 70 : 300) : x.getPort();
+        int port = x.getPort() < 0 ? (g ? 1965 : go ? 70 : u.startsWith("nex:") ? 1900 : 300) : x.getPort();
+        if (!g && !go && !u.startsWith("nex:") && !u.startsWith("spartan:")) return null;
         Socket r = open(x.getHost(), port, 15000, 30000);
         Socket so = r;
         try {
             if (go) { String p = dec(x.getRawPath()); so.getOutputStream().write(((p.length() > 2 ? p.substring(2) : "") + "\r\n").getBytes("UTF-8")); return readAll(so.getInputStream()); }
+            if (u.startsWith("nex:")) { String p = x.getRawPath(); so.getOutputStream().write(((p.startsWith("/") ? p.substring(1) : p) + "\r\n").getBytes("UTF-8")); return readAll(so.getInputStream()); }
             if (g) { so = ssl(r, x.getHost(), port); so.getOutputStream().write((u + "\r\n").getBytes("UTF-8")); }
             else { String p = x.getRawPath(); so.getOutputStream().write((x.getHost() + " " + (p == null || p.length() == 0 ? "/" : p) + " 0\r\n").getBytes("UTF-8")); }
             InputStream in = so.getInputStream();
@@ -145,7 +176,7 @@ public abstract class Net<D> implements X509TrustManager {
                 int sp = h.indexOf(' ');
                 String n = sp < 0 ? h : h.substring(0, sp);
                 if (n.equals("1")) { ask(h.substring(2), u, false, true); return null; }
-                if (n.equals("3")) { if (redirs >= 3) return text("Too many redirects"); String nu = res(u, h.substring(2)); fin[0] = nu; return fetch(nu, redirs + 1, fin); }
+                if (n.equals("3")) return redirect(u, h.substring(2), redirs, fin);
                 if (n.equals("4")) return text("Guppy error: " + h.substring(Math.min(2, h.length())));
                 long q = Long.parseLong(n);
                 byte[] ack = (n + "\r\n").getBytes("UTF-8");
@@ -156,16 +187,32 @@ public abstract class Net<D> implements X509TrustManager {
             }
             if (first < 0 || eof < 0) return text("Guppy: timed out");
             ByteArrayOutputStream o = new ByteArrayOutputStream();
-            for (long q = first; q < eof; q++) { byte[] b = ch.get(q); if (b != null) o.write(b, 0, b.length); }
+            for (long q = first; q < eof; q++) { byte[] b = ch.get(q); if (b == null) return text("Guppy: incomplete page (packets lost), reload to retry"); o.write(b, 0, b.length); }
             return body(o.toByteArray(), mime, u, false, fin, null);
         } finally { ds.close(); }
+    }
+
+    /** follow a server's redirect, but only to another smolnet address */
+    D redirect(String from, String meta, int redirs, String[] fin) throws Exception {
+        if (redirs >= 3) return text("Too many redirects");
+        String nu = res(from, meta);
+        if (!nu.matches("(?i)(gemini|gopher|spartan|nex|finger|guppy)://.*")) {
+            boolean web = nu.matches("(?i)(https?://|mailto:).*");
+            return gem("# Redirect not followed\n\n" + (web ? "=> " + nu + "\n" : nu + "\n"), from, false, null, null);
+        }
+        if (SECRET.contains(from)) SECRET.add(nu);
+        fin[0] = nu;
+        return fetch(nu, redirs + 1, fin);
     }
 
     /** load u; returns null when the host took over (a prompt, a dialog, another app) */
     public D fetch(String u, int redirs, String[] fin) throws Exception {
         if (u.startsWith("about:")) return about(u, fin);
         int s = u.indexOf("://");
-        if (s < 0) throw new Exception("bad url");
+        if (s < 0) {
+            if (u.matches("(?i)(mailto|tel|xmpp|magnet):.*")) { external(u); return null; }
+            throw new Exception("bad url");
+        }
         String sch = u.substring(0, s);
         String rest = u.substring(s + 3);
         int pe = rest.length();
@@ -174,7 +221,12 @@ public abstract class Net<D> implements X509TrustManager {
         int h = path.indexOf('#');
         if (h >= 0) path = path.substring(0, h);
         String host = hp;
-        if (sch.equals("titan") && tdata == null) { titan(u); return null; }
+        byte[] up = null;
+        if (sch.equals("titan")) {
+            up = tdata;
+            tdata = null; // even if connecting fails, so another link can never send it
+            if (up == null) { titan(u); return null; }
+        }
         if (sch.equals("misfin")) return misfin(u);
         if (sch.equals("guppy")) return guppy(u, redirs, fin);
         int port = sch.equals("gemini") || sch.equals("titan") ? 1965 : sch.equals("gopher") ? 70 : sch.equals("spartan") ? 300 : sch.equals("nex") ? 1900 : sch.equals("finger") ? 79 : -1;
@@ -184,7 +236,7 @@ public abstract class Net<D> implements X509TrustManager {
         if (host.startsWith("[")) host = host.substring(1, host.length() - 1);
         Socket so = open(host, port, 15000, 30000);
         try {
-            if (sch.equals("gemini") || sch.equals("titan")) return gemini(so, host, port, u, redirs, fin);
+            if (sch.equals("gemini") || sch.equals("titan")) return gemini(so, host, port, u, redirs, fin, up);
             OutputStream o = so.getOutputStream();
             InputStream in = so.getInputStream();
             if (sch.equals("gopher")) {
@@ -217,7 +269,7 @@ public abstract class Net<D> implements X509TrustManager {
                     if (plus.equals("!") || plus.startsWith("$")) return mono(new String(b, "UTF-8"));
                 }
                 if (t == '1' || t == '7') return gophermenu(new String(b, "UTF-8"));
-                if (t == '0' && b.length >= 3 && b[b.length - 3] == '.' && b[b.length - 2] == '\r') b = java.util.Arrays.copyOf(b, b.length - 3);
+                if (t == '0' && b.length >= 3 && b[b.length - 3] == '.' && b[b.length - 2] == '\r' && (b.length == 3 || b[b.length - 4] == '\n')) b = java.util.Arrays.copyOf(b, b.length - 3);
                 return body(b, t == '0' ? "text/plain" : t == 'g' ? "image/gif" : t == 'I' || t == 'p' ? "image/png" : t == 'h' ? "text/html" : "application/octet-stream", u, false, fin, null);
             }
             if (sch.equals("spartan")) {
@@ -231,13 +283,7 @@ public abstract class Net<D> implements X509TrustManager {
                 String hd = line(in);
                 char st = hd.length() > 0 ? hd.charAt(0) : '?';
                 String meta = hd.length() > 2 ? hd.substring(2) : "";
-                if (st == '3') {
-                    if (redirs >= 3) return text("Too many redirects");
-                    so.close();
-                    String nu = res(u, meta);
-                    fin[0] = nu;
-                    return fetch(nu, redirs + 1, fin);
-                }
+                if (st == '3') { so.close(); return redirect(u, meta, redirs, fin); }
                 if (st != '2') return text("Spartan " + hd);
                 byte[] sb = readAll(in);
                 if (sb.length == 0 && q < 0) { ask("Empty page. Send input?", u, false, true); return null; }
@@ -310,16 +356,16 @@ public abstract class Net<D> implements X509TrustManager {
         return pst(s);
     }
 
-    D gemini(Socket raw, String host, int port, String u, int redirs, String[] fin) throws Exception {
+    D gemini(Socket raw, String host, int port, String u, int redirs, String[] fin, byte[] up) throws Exception {
         SSLSocket so;
         try { so = ssl(raw, host, port); } catch (Exception e) {
             String[] p = String.valueOf(e.getMessage()).split("\n");
             if (p.length < 4 || !p[0].equals("PIN")) throw e;
-            return gem("# Certificate changed\n\n" + p[1] + " now presents a different certificate than the one first seen.\n\nOld: " + p[2] + "\nNew: " + p[3] + "\n\n=> about:forget?" + p[1] + " Forget the old one (then reload)\n", u, false, null, null);
+            return gem("# Certificate changed\n\n" + p[1] + " now presents a different certificate than the one first seen.\n\nOld: " + p[2] + "\nNew: " + p[3] + "\n\n=> about:forget?" + TOKEN + "&" + p[1] + " Forget the old one (then reload)\n", u, false, null, null);
         }
         OutputStream o = so.getOutputStream();
         o.write((u + "\r\n").getBytes("UTF-8"));
-        if (u.startsWith("titan:") && tdata != null) { o.write(tdata); tdata = null; }
+        if (up != null) o.write(up);
         o.flush();
         InputStream in = so.getInputStream();
         String hd = line(in);
@@ -327,13 +373,7 @@ public abstract class Net<D> implements X509TrustManager {
         String meta = hd.length() > 3 ? hd.substring(3).trim() : "";
         if (st == '6' && key("id:" + host) == null) { so.close(); newId(host, u, meta); return null; }
         if (st == '1') { so.close(); ask(meta, u, hd.startsWith("11"), true); return null; }
-        if (st == '3') {
-            if (redirs >= 3) return text("Too many redirects");
-            so.close();
-            String nu = res(u, meta);
-            fin[0] = nu;
-            return fetch(nu, redirs + 1, fin);
-        }
+        if (st == '3') { so.close(); return redirect(u, meta, redirs, fin); }
         if (st != '2') return text("Gemini " + hd);
         byte[] b = readAll(in);
         so.close();

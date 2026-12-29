@@ -37,6 +37,7 @@ public final class Util {
     public static String res(String base, String l) {
         int s = base.indexOf("://");
         if (s > 0 && base.indexOf('/', s + 3) < 0) { int q = base.indexOf('?'); base = q < 0 ? base + "/" : base.substring(0, q) + "/" + base.substring(q); }
+        if (l.startsWith("?")) return base.replaceFirst("[?#].*", "") + l.replace(" ", "%20");
         try { return new URI(base.replace(" ", "%20")).resolve(l.replace(" ", "%20")).toString(); } catch (Exception e) { return l; }
     }
 
@@ -44,7 +45,10 @@ public final class Util {
         ByteArrayOutputStream o = new ByteArrayOutputStream();
         byte[] b = new byte[8192];
         int n;
-        while ((n = in.read(b)) > 0 && o.size() < 8 << 20) o.write(b, 0, n);
+        while ((n = in.read(b)) > 0) {
+            if (o.size() + n > 8 << 20) throw new IOException("Larger than 8 MB");
+            o.write(b, 0, n);
+        }
         return o.toByteArray();
     }
 

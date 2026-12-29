@@ -1,5 +1,6 @@
 package t.s;
 
+import t.c.Net;
 import static t.c.Util.*;
 
 import android.app.Activity;
@@ -150,7 +151,14 @@ public class M extends U implements TextView.OnEditorActionListener, View.OnAppl
         mcw = mp.measureText("m");
         tw = getResources().getDisplayMetrics().widthPixels - 34 * dp;
         String[] saved = sp.getString("tabs", "").split("\n");
-        for (String s : saved) if (s.indexOf(':') > 0) { T t = new T(); t.url = s; tabs.add(t); }
+        Object kept = getLastNonConfigurationInstance();
+        if (kept != null) for (Object o : (ArrayList<?>) kept) {
+            // rendered pages belong to the old activity (colours, link targets): drop them, keep the history
+            T t = (T) o;
+            t.gen++; t.busy = false; t.to = false; t.nav = true; t.body = null; t.raw = null; t.lim = 0; t.pc.clear(); t.pk.clear();
+            tabs.add(t);
+        }
+        else for (String s : saved) if (s.indexOf(':') > 0) { T t = new T(); t.url = s; tabs.add(t); }
         Uri d = b == null ? getIntent().getData() : null;
         if (d != null) newTab(d.toString());
         else if (tabs.isEmpty()) newTab("about:home");
@@ -158,10 +166,13 @@ public class M extends U implements TextView.OnEditorActionListener, View.OnAppl
     }
 
     @Override
+    public Object onRetainNonConfigurationInstance() { return new ArrayList<T>(tabs); }
+
+    @Override
     protected void onPause() {
         super.onPause();
         StringBuilder s = new StringBuilder();
-        for (T t : tabs) if (t.url != null) s.append(t.url).append('\n');
+        for (T t : tabs) if (t.url != null) s.append(Net.clean(t.url)).append('\n');
         sp.edit().putString("tabs", s.toString()).putInt("cur", tabs.indexOf(cur)).apply();
     }
 
@@ -189,9 +200,9 @@ public class M extends U implements TextView.OnEditorActionListener, View.OnAppl
 
     public void onClick(View v) {
         if (cur == null || cur.url == null) return;
-        if (v == bk) { if (cur.hist.size() > 1) onBackPressed(); }
+        if (v == bk) { if (cur.hist.size() > 1 || offHist()) onBackPressed(); }
         else if (v == fw) { if (!cur.fwd.isEmpty()) { keep(cur); String u = cur.fwd.remove(cur.fwd.size() - 1); if (cached(cur, u)) cur.hist.add(u); else { cur.nav = true; go(u); } } }
-        else { if (has("bm", cur.url)) del("bm", cur.url); else put("bm", cur.url, cur.ttl, 9999); upd(); }
+        else { if (has("bm", cur.url)) del("bm", cur.url); else put("bm", Net.clean(cur.url), Net.SECRET.contains(cur.url) ? null : cur.ttl, 9999); upd(); }
     }
 
     void more() {
@@ -223,9 +234,11 @@ public class M extends U implements TextView.OnEditorActionListener, View.OnAppl
         } }.start();
     }
 
+    boolean offHist() { return cur.to && !cur.hist.isEmpty() && !cur.hist.get(cur.hist.size() - 1).equals(cur.url); }
+
     void upd() {
         if (cur == null) return;
-        bk.setAlpha(cur.hist.size() > 1 ? 1 : 0.3f);
+        bk.setAlpha(cur.hist.size() > 1 || offHist() ? 1 : 0.3f);
         fw.setAlpha(cur.fwd.isEmpty() ? 0.3f : 1);
         st.setText(cur.url != null && has("bm", cur.url) ? "★\uFE0E" : "☆\uFE0E");
     }
@@ -323,7 +336,7 @@ public class M extends U implements TextView.OnEditorActionListener, View.OnAppl
     public boolean onEditorAction(TextView v, int a, KeyEvent e) {
         String u = bar.getText().toString().trim();
         if (u.length() == 0) return true;
-        if (u.indexOf("://") < 0 && !u.startsWith("about:")) u = "gemini://" + u;
+        if (u.indexOf("://") < 0 && !u.startsWith("about:") && !u.startsWith("mailto:")) u = "gemini://" + u;
         go(u);
         tv.requestFocus();
         ((android.view.inputmethod.InputMethodManager) getSystemService(INPUT_METHOD_SERVICE)).hideSoftInputFromWindow(bar.getWindowToken(), 0);
@@ -334,6 +347,11 @@ public class M extends U implements TextView.OnEditorActionListener, View.OnAppl
     public void onBackPressed() {
         ArrayList<String> h = cur.hist;
         int n = h.size();
+        if (offHist()) {
+            String last = h.get(n - 1);
+            if (!cached(cur, last)) { h.remove(n - 1); cur.to = false; cur.nav = true; go(last); }
+            return;
+        }
         if (n < 2) { super.onBackPressed(); return; }
         keep(cur);
         cur.fwd.add(h.remove(n - 1));
@@ -392,13 +410,13 @@ public class M extends U implements TextView.OnEditorActionListener, View.OnAppl
                     public void run() {
                         if (g != t.gen) return;
                         t.busy = false;
-                        t.to = false;
                         if (rr == null) { t.nav = false; if (t.body != null) t.url = prev; if (t == cur) { pb.setVisibility(View.INVISIBLE); bar.setText(t.url); } return; }
+                        t.to = false;
                         String f = fin[0];
                         if (t.hist.isEmpty() || !t.hist.get(t.hist.size() - 1).equals(f)) t.hist.add(f);
                         if (!t.nav) t.fwd.clear();
                         t.nav = false;
-                        if (!f.startsWith("about:")) put("hi", f, fin[1], 300);
+                        if (!f.startsWith("about:") && !Net.SECRET.contains(f)) put("hi", f, fin[1], 300);
                         t.url = f;
                         t.raw = rw != null ? (byte[]) rw[0] : null;
                         t.mime = rw != null ? (String) rw[1] : null;
