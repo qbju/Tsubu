@@ -2,7 +2,7 @@
 
 A tiny all-in-one smolnet browser for Android. The APK is about <50 KB.
 
-Protocols: Gemini (TOFU, client certificates, Titan upload, Gemstyle), Gopher and Gopher+, Spartan, Nex, Finger, Guppy, Misfin.
+Protocols: Gemini (TOFU, client certificates, Gemstyle), Gopher and Gopher+, Scroll, Spartan, Nex, Finger, Guppy, Titan (upload), Misfin (send), IRC, DICT, Usenet (read-only).
 Tabs, bookmarks, history, feed subscriptions, find in page, inline images. Android 7.0+, internet permission only.
 
 Site and download: https://tsubu.surge.sh
