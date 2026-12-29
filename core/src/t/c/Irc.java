@@ -14,6 +14,7 @@ public abstract class Irc extends Thread {
     public volatile String nick;
     volatile Socket so;
     volatile boolean bye;
+    volatile long rx;
 
     /** kind: 0 message, 1 server/info, 2 me, 3 action, 4 mentions me */
     protected abstract void line(String who, String msg, int kind);
@@ -40,23 +41,50 @@ public abstract class Irc extends Thread {
     }
 
     public void run() {
-        try {
-            line(null, "Connecting to " + host + ":" + port + (tls ? " (TLS)" : "") + " as " + nick + " …", 1);
-            Socket r = Net.open(host, port, 15000, 0);
-            so = tls ? net.ssl(r, host, port) : r;
-            send("NICK " + nick);
-            send("USER " + nick + " 0 * :tsubu");
-            BufferedReader in = new BufferedReader(new InputStreamReader(so.getInputStream(), "UTF-8"));
-            String l;
-            while ((l = in.readLine()) != null) {
-                try { got(l); } catch (Exception e) { }
+        // a phone drops idle or backgrounded connections: reconnect by itself, a few times in a row
+        for (int tries = 0; !bye && tries < 6; tries++) {
+            if (tries > 0) { line(null, "Reconnecting …", 1); try { Thread.sleep(2000L * tries); } catch (InterruptedException e) { } if (bye) break; }
+            try {
+                line(null, "Connecting to " + host + ":" + port + (tls ? " (TLS)" : "") + " as " + nick + " …", 1);
+                Socket r = Net.open(host, port, 15000, 90000);
+                so = tls ? net.ssl(r, host, port) : r;
+                send("NICK " + nick);
+                send("USER " + nick + " 0 * :tsubu");
+                BufferedReader in = new BufferedReader(new InputStreamReader(so.getInputStream(), "UTF-8"));
+                String l;
+                int idle = 0;
+                rx = System.currentTimeMillis();
+                while (true) {
+                    try { l = in.readLine(); } catch (java.net.SocketTimeoutException e) {
+                        if (++idle > 1) throw new Exception("no answer from server");
+                        send("PING :tsubu");
+                        continue;
+                    }
+                    if (l == null) break;
+                    idle = 0;
+                    rx = System.currentTimeMillis();
+                    if (tries > 0 && l.indexOf(" 001 ") >= 0) tries = 0;
+                    try { got(l); } catch (Exception e) { }
+                }
+                if (!bye) line(null, "Disconnected.", 1);
+            } catch (Exception e) {
+                String m = e.getMessage();
+                if (m != null && m.startsWith("PIN\n")) { line(null, "Certificate changed for " + host + ":" + port + ". Not connected.", 1); break; }
+                if (!bye) line(null, "Error: " + e.getMessage(), 1);
             }
-            if (!bye) line(null, "Disconnected.", 1);
-        } catch (Exception e) {
-            String m = e.getMessage();
-            if (!bye) line(null, m != null && m.startsWith("PIN\n") ? "Certificate changed for " + host + ":" + port + ". Not connected." : "Error: " + e, 1);
+            try { Socket x = so; so = null; if (x != null) x.close(); } catch (Exception e) { }
         }
         bye = true;
+    }
+
+    /** the app came back to the front: make sure the connection still answers, else drop it so run() reconnects */
+    public void poke() {
+        if (bye || so == null || System.currentTimeMillis() - rx < 20000) return;
+        final long t0 = System.currentTimeMillis();
+        new Thread() { public void run() {
+            try { send("PING :tsubu"); Thread.sleep(6000); } catch (Exception e) { }
+            if (!bye && rx < t0) try { Socket x = so; if (x != null) x.close(); } catch (Exception e) { }
+        } }.start();
     }
 
     void got(String l) throws Exception {

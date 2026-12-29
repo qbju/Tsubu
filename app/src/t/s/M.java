@@ -194,6 +194,12 @@ public class M extends U implements TextView.OnEditorActionListener, View.OnAppl
     public Object onRetainNonConfigurationInstance() { return new ArrayList<T>(tabs); }
 
     @Override
+    protected void onResume() {
+        super.onResume();
+        if (tabs != null) for (T t : tabs) if (t.irc != null) t.irc.poke();
+    }
+
+    @Override
     protected void onPause() {
         super.onPause();
         StringBuilder s = new StringBuilder();
