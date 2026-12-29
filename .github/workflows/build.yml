@@ -5,6 +5,9 @@ on:
     branches: [main]
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: ubuntu-24.04
@@ -90,6 +93,25 @@ jobs:
         run: |
           if [ -z "$SURGE_TOKEN" ]; then echo "::warning::SURGE_TOKEN not set, skipping publish"; exit 0; fi
           npx --yes surge ./site tsubu.surge.sh
+
+      - name: GitHub release (v<versionName>; a push with the same version refreshes its files)
+        if: env.REAL_KEY == '1'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          V=$(grep -o 'versionName="[^"]*"' app/AndroidManifest.xml | cut -d'"' -f2)
+          mkdir -p rel
+          cp app/out/tsubu.apk "rel/tsubu-$V.apk"
+          cp mini/out/tsubu-mini.apk rel/tsubu-mini.apk
+          cp desktop/out/tsubu.jar rel/tsubu-desktop.jar
+          cp fat/out/fat-tsubu.apk rel/fat-tsubu.apk
+          (cd rel && sha256sum * > SHA256SUMS)
+          if ! gh release view "v$V" > /dev/null 2>&1; then
+            git log -1 --format=%B > notes.txt
+            printf '\n\nAndroid: tsubu-%s.apk / Desktop (Java 11+): tsubu-desktop.jar / desktop-lite: tsubu-lite-*.zip (added by the lite workflow)\n' "$V" >> notes.txt
+            gh release create "v$V" --target "$GITHUB_SHA" --title "tsubu v$V" --notes-file notes.txt
+          fi
+          gh release upload "v$V" rel/* --clobber
 
       - name: Clean up key
         if: always()
