@@ -16,6 +16,9 @@
 => spartan://mozz.us/ spartan . mozz.us
 => nex://nightfall.city/ nex . nightfall.city
 => finger://tilde.team/ finger . tilde.team
+=> guppy://guppy.000090000.xyz/ guppy . the guppy home
+=> ircs://irc.libera.chat/libera irc . libera.chat
+=> dict://dict.org/ dict . dict.org
 
 ## your places
 => about:bookmarks bookmarks
