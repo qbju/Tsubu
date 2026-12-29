@@ -182,7 +182,8 @@ public class Main extends Net<String> {
         cp.setLayout(new BorderLayout());
 
         int fs = num("fs", 16);
-        String sans = cl ? "SansSerif" : W.SANS, mono = cl ? "Monospaced" : W.MONO;
+        String own = set.getProperty("font", "").replace("'", "");
+        String sans = own.length() > 0 ? own : cl ? "SansSerif" : W.SANS, mono = cl ? "Monospaced" : W.MONO;
         final StyleSheet ss = new StyleSheet();
         ss.addStyleSheet(BASE);
         ss.addRule("body{font-family:'" + sans + "';font-size:" + fs + "pt} pre{font-family:'" + mono + "';font-size:" + Math.max(9, fs - 3) + "pt} h1{font-size:" + (fs + 10) + "pt;margin-bottom:6px} h2{font-size:" + (fs + 3) + "pt;margin-top:14px} h3{font-size:" + (fs + 1) + "pt} p{margin-top:4px;margin-bottom:4px}" + (cl ? "" : " a{text-decoration:none}"));
@@ -993,7 +994,11 @@ public class Main extends Net<String> {
         final JCheckBox gsm = new JCheckBox("Also look for undeclared .gmi.style files", gsMode() == 1);
         final JCheckBox cl = new JCheckBox("Classic Swing look (plain Metal, default fonts)", classic());
         final JTextField hm = new JTextField(set.getProperty("home", ""), 26);
-        Object[][] rows = {{"Text size", fs}, {"Theme", th}, {"Accent", ac}, {"Gemstyle", gs}, {"", gsm}, {"Look", cl}, {"Home page", hm}};
+        final JComboBox<String> ff = new JComboBox<>(GraphicsEnvironment.getLocalGraphicsEnvironment().getAvailableFontFamilyNames());
+        ff.insertItemAt("Auto", 0);
+        ff.setSelectedIndex(0);
+        ff.setSelectedItem(set.getProperty("font", "")); // stays on Auto when unset or no longer installed
+        Object[][] rows = {{"Font", ff}, {"Text size", fs}, {"Theme", th}, {"Accent", ac}, {"Gemstyle", gs}, {"", gsm}, {"Look", cl}, {"Home page", hm}};
         int y = 0;
         for (Object[] r : rows) {
             c.gridx = 0; c.gridy = y; p.add(new JLabel((String) r[0]), c);
@@ -1008,6 +1013,7 @@ public class Main extends Net<String> {
         c.gridx = 1; c.gridy = y++; p.add(more, c);
         JButton ok = new JButton("Save"), cancel = new JButton("Cancel");
         ok.addActionListener(e -> {
+            set.setProperty("font", ff.getSelectedIndex() > 0 ? (String) ff.getSelectedItem() : "");
             set.setProperty("fs", String.valueOf(fs.getValue()));
             set.setProperty("th", String.valueOf(th.getSelectedIndex()));
             set.setProperty("ac", String.valueOf(ac.getSelectedIndex()));

@@ -81,6 +81,8 @@ abstract class U extends R {
         }).show();
     }
 
+    static Typeface face(int i) { return i == 1 ? Typeface.SERIF : i == 2 ? Typeface.MONOSPACE : Typeface.DEFAULT; }
+
     // ---- find in page ----
     void find() {
         final EditText e = new EditText(this);
@@ -300,6 +302,19 @@ abstract class U extends R {
         pv.setTextSize(sp.getInt("fs", 16));
         pv.setTextColor(fg);
         l.addView(pv);
+        lab(l, "Font");
+        final LinearLayout r0 = new LinearLayout(this);
+        l.addView(r0);
+        pv.setTypeface(face(sp.getInt("ff", 0)));
+        String[] ffn = {"Default", "Serif", "Mono"};
+        for (int i = 0; i < 3; i++) {
+            final int k = i;
+            opt(r0, ffn[i], sp.getInt("ff", 0) == i).setOnClickListener(new View.OnClickListener() { public void onClick(View v) {
+                ed.putInt("ff", k);
+                pv.setTypeface(face(k));
+                for (int j = 0; j < 3; j++) { TextView c = (TextView) r0.getChildAt(j); c.setTextColor(j == k ? bg : fg); c.setBackground(rnd(j == k ? ac : chip, 14)); }
+            } });
+        }
         lab(l, "Theme");
         final LinearLayout r1 = new LinearLayout(this);
         l.addView(r1);
@@ -373,7 +388,7 @@ abstract class U extends R {
         dl.show();
     }
 
-    String look() { return sp.getInt("fs", 16) + " " + sp.getInt("th", 0) + " " + sp.getInt("ac", 0) + " " + sp.getBoolean("gs", true) + " " + sp.getInt("gsm", 0); }
+    String look() { return sp.getInt("ff", 0) + " " + sp.getInt("fs", 16) + " " + sp.getInt("th", 0) + " " + sp.getInt("ac", 0) + " " + sp.getBoolean("gs", true) + " " + sp.getInt("gsm", 0); }
 
     void pins() {
         final ArrayList<String> k = new ArrayList<>();

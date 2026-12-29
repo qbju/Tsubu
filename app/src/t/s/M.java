@@ -131,6 +131,7 @@ public class M extends U implements TextView.OnEditorActionListener, View.OnAppl
         tv = new TextView(this);
         tv.setPadding(16 * dp, 8 * dp, 16 * dp, 48 * dp);
         tv.setTextSize(sp.getInt("fs", 16));
+        tv.setTypeface(face(sp.getInt("ff", 0)));
         tv.setTextColor(fg);
         tv.setLineSpacing(0, 1.15f);
         if (Build.VERSION.SDK_INT >= 23) { tv.setBreakStrategy(0); tv.setHyphenationFrequency(0); }
