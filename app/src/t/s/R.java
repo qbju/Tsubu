@@ -266,20 +266,12 @@ abstract class R extends N {
     CharSequence gophermenu(String s) {
         SpannableStringBuilder sb = new SpannableStringBuilder();
         for (String l : s.split("\n")) {
-            if (l.endsWith("\r")) l = l.substring(0, l.length() - 1);
-            if (l.equals(".") || l.length() == 0) continue;
-            char t = l.charAt(0);
-            String[] f = l.substring(1).split("\t", -1);
-            String d = f[0];
-            if (t == 'i' || t == '3' || f.length < 4) sb.append(t == '3' ? "⚠\uFE0E " : "  ").append(d);
+            String[] g = gopher(l);
+            if (g == null) continue;
+            if (g[1] == null) sb.append(g[0]);
             else {
-                String sel = f[1], hst = f[2], prt = f[3].trim(), gp = f.length > 4 ? f[4].trim() : "";
-                String base = "gopher://" + hst + (prt.equals("70") ? "" : ":" + prt) + "/" + t + enc(sel).replace("%2F", "/");
-                String url = sel.startsWith("URL:") ? sel.substring(4) : t == '8' || t == 'T' ? "telnet://" + hst + ":" + prt
-                    : base + (gp.equals("+") ? "%09%09+" : gp.equals("?") ? "%09%09%3F" : "");
-                String g = sel.startsWith("URL:") || t == 'h' ? "↗\uFE0E" : t == '1' ? "▸" : t == '0' ? "≡" : t == '7' ? "⌕" : "gIp".indexOf(t) >= 0 ? "▣" : t == '8' || t == 'T' ? "⌨\uFE0E" : t == '+' ? "+" : "⬇\uFE0E";
-                glink(sb, url, g + " " + d + (gp.equals("?") ? " ✎\uFE0E" : ""));
-                if (gp.length() > 0) { sb.append("  "); glink(sb, base + "%09%09!", "ⓘ"); }
+                glink(sb, g[1], g[2] + " " + g[0]);
+                if (g[3] != null) { sb.append("  "); glink(sb, g[3], "\u24d8"); }
             }
             sb.append('\n');
         }

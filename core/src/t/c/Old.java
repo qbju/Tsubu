@@ -14,22 +14,12 @@ import static t.c.Util.*;
 final class Old {
     private Old() { }
 
-    /** one line as bytes, without CR LF; null at end */
-    static byte[] ln(InputStream in) throws Exception {
-        ByteArrayOutputStream o = new ByteArrayOutputStream();
-        int c;
-        while ((c = in.read()) >= 0 && c != '\n') o.write(c);
-        if (c < 0 && o.size() == 0) return null;
-        byte[] b = o.toByteArray();
-        return b.length > 0 && b[b.length - 1] == '\r' ? java.util.Arrays.copyOf(b, b.length - 1) : b;
-    }
+    static byte[] ln(InputStream in) throws Exception { return lb(in, 1 << 16); }
 
     static String s(byte[] b) throws Exception { return b == null ? null : new String(b, "UTF-8"); }
 
     static String cmd(OutputStream o, InputStream in, String c) throws Exception {
-        if (c.indexOf('\r') >= 0 || c.indexOf('\n') >= 0) throw new Exception("line break in request");
-        o.write((c + "\r\n").getBytes("UTF-8"));
-        o.flush();
+        put(o, c);
         String r = s(ln(in));
         if (r == null) throw new Exception("connection closed");
         return r;
@@ -110,7 +100,7 @@ final class Old {
                 s(ln(in)); // 250 ok
             } else g.append('\n').append(r.startsWith("552") ? "Nothing found for \"" + word + "\"." : txt(r)).append('\n');
         }
-        try { o.write("QUIT\r\n".getBytes("UTF-8")); } catch (Exception e) { }
+        try { put(o, "QUIT"); } catch (Exception e) { }
         g.append("\n=> ").append(base).append("? Look up another word\n");
         return g.toString();
     }
@@ -130,7 +120,7 @@ final class Old {
             if (!grp.matches("[A-Za-z0-9_.+\\-]+")) return "# Usenet\n\nNot a newsgroup name: " + txt(grp) + "\n";
             if (sl >= 0 && p.substring(sl + 1).matches("\\d+")) return article(in, o, base, grp, p.substring(sl + 1), fin);
             return group(in, o, base, grp, q, fin);
-        } finally { try { o.write("QUIT\r\n".getBytes("UTF-8")); } catch (Exception e) { } }
+        } finally { try { put(o, "QUIT"); } catch (Exception e) { } }
     }
 
     static String groups(InputStream in, OutputStream o, String base, String find, String[] fin) throws Exception {
@@ -285,19 +275,6 @@ final class Old {
         }
         m.appendTail(o);
         return o.toString();
-    }
-
-    static byte[] b64(String s) {
-        ByteArrayOutputStream o = new ByteArrayOutputStream();
-        int acc = 0, n = 0;
-        for (int i = 0; i < s.length(); i++) {
-            char c = s.charAt(i);
-            int v = c >= 'A' && c <= 'Z' ? c - 'A' : c >= 'a' && c <= 'z' ? c - 'a' + 26 : c >= '0' && c <= '9' ? c - '0' + 52 : c == '+' ? 62 : c == '/' ? 63 : -1;
-            if (v < 0) continue;
-            acc = acc << 6 | v;
-            if ((n += 6) >= 8) { n -= 8; o.write(acc >> n & 255); }
-        }
-        return o.toByteArray();
     }
 
     static byte[] qp(String s, boolean word) {

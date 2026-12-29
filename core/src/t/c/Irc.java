@@ -1,8 +1,5 @@
 package t.c;
 
-import java.io.BufferedReader;
-import java.io.InputStreamReader;
-import java.io.OutputStream;
 import java.net.Socket;
 
 /** one IRC channel over one connection: irc://[nick@]host[:port]/channel, ircs:// for TLS (pinned like gemini) */
@@ -50,17 +47,19 @@ public abstract class Irc extends Thread {
                 so = tls ? net.ssl(r, host, port) : r;
                 send("NICK " + nick);
                 send("USER " + nick + " 0 * :tsubu");
-                BufferedReader in = new BufferedReader(new InputStreamReader(so.getInputStream(), "UTF-8"));
+                java.io.InputStream in = new java.io.BufferedInputStream(so.getInputStream());
                 String l;
                 int idle = 0;
                 rx = System.currentTimeMillis();
                 while (true) {
-                    try { l = in.readLine(); } catch (java.net.SocketTimeoutException e) {
+                    byte[] lb;
+                    try { lb = Util.lb(in, 8192); } catch (java.net.SocketTimeoutException e) {
                         if (++idle > 1) throw new Exception("no answer from server");
                         send("PING :tsubu");
                         continue;
                     }
-                    if (l == null) break;
+                    if (lb == null) break;
+                    l = new String(lb, "UTF-8");
                     idle = 0;
                     rx = System.currentTimeMillis();
                     if (tries > 0 && l.indexOf(" 001 ") >= 0) tries = 0;
@@ -128,9 +127,7 @@ public abstract class Irc extends Thread {
     synchronized void send(String s) throws Exception {
         Socket x = so;
         if (x == null) throw new Exception("not connected");
-        OutputStream o = x.getOutputStream();
-        o.write((s.replaceAll("[\r\n]", " ") + "\r\n").getBytes("UTF-8"));
-        o.flush();
+        Util.put(x.getOutputStream(), s.replaceAll("[\r\n]", " "));
     }
 
     /** what the user typed: text goes to the channel; /me, /nick, /msg, /quit, /raw; anything else is sent as a command */

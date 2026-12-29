@@ -74,10 +74,78 @@ public final class Util {
     }
 
     public static String line(InputStream in) throws Exception {
+        byte[] b = lb(in, 2048);
+        return b == null ? "" : new String(b, "UTF-8");
+    }
+
+    // ---- the one line layer every line protocol uses (gemini/spartan headers, IRC, DICT, NNTP) ----
+    /** one line as bytes without CR LF (at most max bytes); null at end of stream */
+    public static byte[] lb(InputStream in, int max) throws Exception {
         ByteArrayOutputStream o = new ByteArrayOutputStream();
         int c;
-        while ((c = in.read()) >= 0 && c != '\n' && o.size() < 2048) if (c != '\r') o.write(c);
-        return new String(o.toByteArray(), "UTF-8");
+        while ((c = in.read()) >= 0 && c != '\n') if (c != '\r' && o.size() < max) o.write(c);
+        return c < 0 && o.size() == 0 ? null : o.toByteArray();
+    }
+
+    /** send one line; a line break inside it would be a second command, so it is refused */
+    public static void put(OutputStream o, String s) throws Exception {
+        if (s.indexOf('\r') >= 0 || s.indexOf('\n') >= 0) throw new Exception("line break in request");
+        o.write((s + "\r\n").getBytes("UTF-8"));
+        o.flush();
+    }
+
+    /** base64 (also PEM bodies and MIME): anything outside the alphabet is skipped */
+    public static byte[] b64(String s) {
+        ByteArrayOutputStream o = new ByteArrayOutputStream();
+        int acc = 0, n = 0;
+        for (int i = 0; i < s.length(); i++) {
+            char c = s.charAt(i);
+            int v = c >= 'A' && c <= 'Z' ? c - 'A' : c >= 'a' && c <= 'z' ? c - 'a' + 26 : c >= '0' && c <= '9' ? c - '0' + 52 : c == '+' ? 62 : c == '/' ? 63 : -1;
+            if (v < 0) continue;
+            acc = acc << 6 | v;
+            if ((n += 6) >= 8) { n -= 8; o.write(acc >> n & 255); }
+        }
+        return o.toByteArray();
+    }
+
+    /** the DER pieces client certificates are built from (Android and desktop) */
+    public static byte[] der(int tag, byte[]... parts) {
+        ByteArrayOutputStream o = new ByteArrayOutputStream();
+        int n = 0;
+        for (byte[] p : parts) n += p.length;
+        o.write(tag);
+        if (n < 128) o.write(n);
+        else if (n < 256) { o.write(0x81); o.write(n); }
+        else if (n < 65536) { o.write(0x82); o.write(n >> 8); o.write(n); }
+        else { o.write(0x83); o.write(n >> 16); o.write(n >> 8); o.write(n); }
+        for (byte[] p : parts) o.write(p, 0, p.length);
+        return o.toByteArray();
+    }
+
+    public static byte[] hx(String h) { byte[] b = new byte[h.length() / 2]; for (int i = 0; i < b.length; i++) b[i] = (byte) Integer.parseInt(h.substring(i * 2, i * 2 + 2), 16); return b; }
+
+    /** the body of one PEM block, or null */
+    public static byte[] pem(String pem, String type) {
+        int a = pem.indexOf("-----BEGIN " + type + "-----");
+        if (a < 0) return null;
+        a = pem.indexOf('\n', a);
+        int b = pem.indexOf("-----END", a);
+        return a < 0 || b < 0 ? null : b64(pem.substring(a, b));
+    }
+
+    /** one gopher menu line for every window: null to skip, else {text, url, glyph, info url}; url null for an info line */
+    public static String[] gopher(String l) {
+        if (l.endsWith("\r")) l = l.substring(0, l.length() - 1);
+        if (l.equals(".") || l.length() == 0) return null;
+        char t = l.charAt(0);
+        String[] f = l.substring(1).split("\t", -1);
+        if (t == 'i' || t == '3' || f.length < 4) return new String[]{(t == '3' ? "\u26a0\uFE0E " : "  ") + f[0], null, null, null};
+        String sel = f[1], hst = f[2], prt = f[3].trim(), gp = f.length > 4 ? f[4].trim() : "";
+        String base = "gopher://" + hst + (prt.equals("70") ? "" : ":" + prt) + "/" + t + enc(sel).replace("%2F", "/");
+        String url = sel.startsWith("URL:") ? sel.substring(4) : t == '8' || t == 'T' ? "telnet://" + hst + ":" + prt
+            : base + (gp.equals("+") ? "%09%09+" : gp.equals("?") ? "%09%09%3F" : "");
+        String g = sel.startsWith("URL:") || t == 'h' ? "\u2197\uFE0E" : t == '1' ? "\u25b8" : t == '0' ? "\u2261" : t == '7' ? "\u2315" : "gIp".indexOf(t) >= 0 ? "\u25a3" : t == '8' || t == 'T' ? "\u2328\uFE0E" : t == '+' ? "+" : "\u2b07\uFE0E";
+        return new String[]{f[0] + (gp.equals("?") ? " \u270e\uFE0E" : ""), url, g, gp.length() > 0 ? base + "%09%09!" : null};
     }
 
     // declared stylesheet: a link line "=> something.gmi.style ..." in the page

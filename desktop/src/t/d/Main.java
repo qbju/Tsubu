@@ -827,19 +827,12 @@ public class Main extends Net<String> {
     protected String gophermenu(String s) {
         StringBuilder o = new StringBuilder();
         for (String l : s.split("\n")) {
-            if (l.endsWith("\r")) l = l.substring(0, l.length() - 1);
-            if (l.equals(".") || l.length() == 0) continue;
-            char ty = l.charAt(0);
-            String[] fl = l.substring(1).split("\t", -1);
-            String d = fl[0];
-            if (ty == 'i' || ty == '3' || fl.length < 4) { o.append(ty == '3' ? "\u26a0 " : "  ").append(ansi(d)).append('\n'); continue; }
-            String sel = fl[1], hst = fl[2], prt = fl[3].trim(), gp = fl.length > 4 ? fl[4].trim() : "";
-            String base = "gopher://" + hst + (prt.equals("70") ? "" : ":" + prt) + "/" + ty + enc(sel).replace("%2F", "/");
-            String url = sel.startsWith("URL:") ? sel.substring(4) : ty == '8' || ty == 'T' ? "telnet://" + hst + ":" + prt
-                : base + (gp.equals("+") ? "%09%09+" : gp.equals("?") ? "%09%09%3F" : "");
-            String g = sel.startsWith("URL:") || ty == 'h' ? "\u2197" : ty == '1' ? "\u25b8" : ty == '0' ? "\u2261" : ty == '7' ? "\u2315" : "gIp".indexOf(ty) >= 0 ? "\u25a3" : ty == '8' || ty == 'T' ? "\u2328" : ty == '+' ? "+" : "\u2b07";
-            o.append(g).append(" <a href='").append(esc(url)).append("'>").append(lk(esc(d) + (gp.equals("?") ? " \u270e" : ""), null)).append("</a>");
-            if (gp.length() > 0) o.append("  <a href='").append(esc(base + "%09%09!")).append("'>").append(lk("\u24d8", null)).append("</a>");
+            String[] g = gopher(l);
+            if (g == null) continue;
+            String d = g[0].replace("\uFE0E", "");
+            if (g[1] == null) { o.append(ansi(d)).append('\n'); continue; }
+            o.append(g[2].replace("\uFE0E", "")).append(" <a href='").append(esc(g[1])).append("'>").append(lk(esc(d), null)).append("</a>");
+            if (g[3] != null) o.append("  <a href='").append(esc(g[3])).append("'>").append(lk("\u24d8", null)).append("</a>");
             o.append('\n');
         }
         return page("<pre>" + o + "</pre>", null);

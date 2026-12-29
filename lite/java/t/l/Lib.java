@@ -170,15 +170,11 @@ public final class Lib extends Net<String> {
     protected String gophermenu(String s) {
         StringBuilder o = new StringBuilder(colours(null));
         for (String l : s.split("\n")) {
-            if (l.endsWith("\r")) l = l.substring(0, l.length() - 1);
-            if (l.equals(".") || l.length() == 0) continue;
-            char ty = l.charAt(0);
-            String[] f = l.substring(1).split("\t", -1);
-            if (ty == 'i' || ty == '3' || f.length < 4) { o.append("X\t").append(ty == '3' ? "\u26a0 " : "").append(strip(f[0]).replace("\t", " ")).append('\n'); continue; }
-            String sel = f[1], hst = f[2], prt = f[3].trim();
-            String url = sel.startsWith("URL:") ? sel.substring(4) : "gopher://" + hst + (prt.equals("70") ? "" : ":" + prt) + "/" + ty + enc(sel).replace("%2F", "/");
-            String g = sel.startsWith("URL:") || ty == 'h' ? "\u2197" : ty == '1' ? "\u25b8" : ty == '0' ? "\u2261" : ty == '7' ? "\u2315" : "gIp".indexOf(ty) >= 0 ? "\u25a3" : "\u2b07";
-            o.append("L\t").append(cl(url)).append('\t').append(cl(f[0])).append('\t').append(g).append('\n');
+            String[] g = gopher(l);
+            if (g == null) continue;
+            String d = g[0].replace("\uFE0E", "");
+            if (g[1] == null) { o.append("X\t").append(strip(d).replace("\t", " ")).append('\n'); continue; }
+            o.append("L\t").append(cl(g[1])).append('\t').append(cl(d)).append('\t').append(g[2].replace("\uFE0E", "")).append('\n');
         }
         return o.toString();
     }
