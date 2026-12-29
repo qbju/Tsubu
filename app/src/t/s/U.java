@@ -59,7 +59,7 @@ abstract class U extends R {
     // ---- menu ----
     void menu() {
         final String u = cur.url, ti = cur.ttl;
-        final boolean bm = has("bm", u), sb = has("sub", u), gm = u.startsWith("gemini:");
+        final boolean bm = has("bm", Net.clean(u)), sb = has("sub", Net.clean(u)), gm = u.startsWith("gemini:");
         final String[] it = {"Reload", "Bookmarks", "History", sb ? "Unsubscribe" : "Subscribe to this page", "Feeds", "Find in page", "Upload here (Titan)", "Send Misfin mail", "Save page to file", "Share link", "Set as home page", "Settings"};
         new AlertDialog.Builder(this).setItems(it, new android.content.DialogInterface.OnClickListener() {
             public void onClick(android.content.DialogInterface d, int w) {
@@ -67,7 +67,7 @@ abstract class U extends R {
                     case -1: cur.nav = true; cur.pc.remove(u); go(u); break;
                     case 0: newTab("about:bookmarks"); break;
                     case 1: newTab("about:history"); break;
-                    case 2: if (sb) del("sub", u); else put("sub", Net.clean(u), Net.SECRET.contains(u) ? null : ti, 9999); break;
+                    case 2: if (sb) del("sub", Net.clean(u)); else put("sub", Net.clean(u), Net.SECRET.contains(u) ? null : ti, 9999); break;
                     case 3: newTab("about:feeds"); break;
                     case 4: find(); break;
                     case 5: if (gm) titan("titan" + u.substring(6)); break;
@@ -92,11 +92,11 @@ abstract class U extends R {
         d.show();
         d.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
-                String q = e.getText().toString().toLowerCase();
+                String q = low(e.getText().toString());
                 if (q.length() == 0 || !(cur.body instanceof android.text.Spannable)) return;
                 if (!q.equals(fq)) fi = -1;
                 fq = q;
-                String t = cur.body.toString().toLowerCase();
+                String t = low(cur.body.toString());
                 int i = t.indexOf(q, fi + 1);
                 if (i < 0) i = t.indexOf(q);
                 if (i < 0) { d.setTitle("Not found"); return; }
@@ -171,15 +171,23 @@ abstract class U extends R {
         try { for (java.util.Enumeration<String> e = ks().aliases(); e.hasMoreElements(); ) { String x = e.nextElement(); if (x.startsWith("id:")) a.add(x.substring(3)); } } catch (Exception e) { }
         final String[] it = a.toArray(new String[0]);
         new AlertDialog.Builder(this).setTitle(it.length == 0 ? "No identities yet" : "Tap to delete an identity").setItems(it, new android.content.DialogInterface.OnClickListener() {
-            public void onClick(android.content.DialogInterface d, int w) { try { ks().deleteEntry("id:" + it[w]); } catch (Exception e) { } }
+            public void onClick(android.content.DialogInterface d, final int w) {
+                confirm("Delete the identity for " + it[w] + "? The key cannot be recovered.", new Runnable() { public void run() { try { ks().deleteEntry("id:" + it[w]); } catch (Exception e) { } } });
+            }
         }).setNegativeButton("Close", null).show();
+    }
+
+    void confirm(String msg, final Runnable yes) {
+        new AlertDialog.Builder(this).setMessage(msg).setPositiveButton("OK", new android.content.DialogInterface.OnClickListener() {
+            public void onClick(android.content.DialogInterface d, int w) { yes.run(); }
+        }).setNegativeButton("Cancel", null).show();
     }
 
     void img(final L l) {
         final T t = cur;
         new Thread() { public void run() {
             CharSequence p = null;
-            try { byte[] b = raw(l.url); if (b != null) p = pic(b); } catch (Exception e) { }
+            try { byte[] b = raw(l.url); if (b != null) p = pic(b); } catch (Throwable e) { }
             final CharSequence pp = p;
             runOnUiThread(new Runnable() { public void run() {
                 if (!(t.body instanceof SpannableStringBuilder)) return;
@@ -218,6 +226,8 @@ abstract class U extends R {
         new AlertDialog.Builder(this).setTitle("Import identity").setMessage("Use it for which host? (\"misfin\" = sender for Misfin mail)").setView(e)
             .setPositiveButton("Import", new android.content.DialogInterface.OnClickListener() {
                 public void onClick(android.content.DialogInterface d, int w) {
+                    final String al = "id:" + e.getText().toString().trim();
+                    final Runnable doImport = new Runnable() { public void run() {
                     try {
                         X509Certificate c = (X509Certificate) java.security.cert.CertificateFactory.getInstance("X.509").generateCertificate(new java.io.ByteArrayInputStream(pemBlock(pem, "CERTIFICATE")));
                         String alg = c.getPublicKey().getAlgorithm();
@@ -225,11 +235,16 @@ abstract class U extends R {
                         if (k == null && r != null) k = der(0x30, hx("020100300d06092a864886f70d0101010500"), der(4, r));
                         if (k == null && ec != null) k = der(0x30, hx("020100301306072a8648ce3d020106082a8648ce3d030107"), der(4, ec));
                         java.security.PrivateKey pk = java.security.KeyFactory.getInstance(alg).generatePrivate(new java.security.spec.PKCS8EncodedKeySpec(k));
-                        ks().setEntry("id:" + e.getText().toString().trim(), new java.security.KeyStore.PrivateKeyEntry(pk, new java.security.cert.Certificate[]{c}),
+                        ks().setEntry(al, new java.security.KeyStore.PrivateKeyEntry(pk, new java.security.cert.Certificate[]{c}),
                             new android.security.keystore.KeyProtection.Builder(android.security.keystore.KeyProperties.PURPOSE_SIGN)
                                 .setDigests("NONE", "SHA-256", "SHA-384", "SHA-512").setSignaturePaddings("PKCS1").build());
                         tv.setText("Imported identity: " + c.getSubjectX500Principal().getName());
                     } catch (Exception x) { tv.setText("Import failed: " + x); }
+                    } };
+                    boolean has = false;
+                    try { has = ks().containsAlias(al); } catch (Exception x) { }
+                    if (has) confirm("Replace the existing identity? The old key cannot be recovered.", doImport);
+                    else doImport.run();
                 }
             }).setNegativeButton("Cancel", null).show();
     }

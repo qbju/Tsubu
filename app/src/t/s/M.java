@@ -158,7 +158,17 @@ public class M extends U implements TextView.OnEditorActionListener, View.OnAppl
             t.gen++; t.busy = false; t.to = false; t.nav = true; t.body = null; t.raw = null; t.lim = 0; t.pc.clear(); t.pk.clear();
             tabs.add(t);
         }
-        else for (String s : saved) if (s.indexOf(':') > 0) { T t = new T(); t.url = s; tabs.add(t); }
+        else {
+            String[] hs = sp.getString("tabh", "").split("\n", -1), fs = sp.getString("tabf", "").split("\n", -1);
+            for (int i = 0; i < saved.length; i++) if (saved[i].indexOf(':') > 0) {
+                T t = new T();
+                t.url = saved[i];
+                t.nav = true; // loading it again must not clear the forward list
+                if (i < hs.length) for (String u : hs[i].split("\t")) if (u.length() > 0) t.hist.add(u);
+                if (i < fs.length) for (String u : fs[i].split("\t")) if (u.length() > 0) t.fwd.add(u);
+                tabs.add(t);
+            }
+        }
         Uri d = b == null ? getIntent().getData() : null;
         if (d != null) newTab(d.toString());
         else if (tabs.isEmpty()) newTab("about:home");
@@ -172,8 +182,20 @@ public class M extends U implements TextView.OnEditorActionListener, View.OnAppl
     protected void onPause() {
         super.onPause();
         StringBuilder s = new StringBuilder();
-        for (T t : tabs) if (t.url != null) s.append(Net.clean(t.url)).append('\n');
-        sp.edit().putString("tabs", s.toString()).putInt("cur", tabs.indexOf(cur)).apply();
+        StringBuilder h = new StringBuilder(), f = new StringBuilder();
+        for (T t : tabs) if (t.url != null) {
+            s.append(Net.clean(t.url)).append('\n');
+            h.append(join(t.hist)).append('\n');
+            f.append(join(t.fwd)).append('\n');
+        }
+        sp.edit().putString("tabh", h.toString()).putString("tabf", f.toString()).putString("tabs", s.toString()).putInt("cur", tabs.indexOf(cur)).apply();
+    }
+
+    // the newest 30 entries, on one line
+    static String join(ArrayList<String> l) {
+        StringBuilder b = new StringBuilder();
+        for (String u : l.subList(Math.max(0, l.size() - 30), l.size())) b.append(Net.clean(u).replace('\t', ' ').replace('\n', ' ')).append('\t');
+        return b.toString();
     }
 
     @Override
@@ -202,7 +224,7 @@ public class M extends U implements TextView.OnEditorActionListener, View.OnAppl
         if (cur == null || cur.url == null) return;
         if (v == bk) { if (cur.hist.size() > 1 || offHist()) onBackPressed(); }
         else if (v == fw) { if (!cur.fwd.isEmpty()) { keep(cur); String u = cur.fwd.remove(cur.fwd.size() - 1); if (cached(cur, u)) cur.hist.add(u); else { cur.nav = true; go(u); } } }
-        else { if (has("bm", cur.url)) del("bm", cur.url); else put("bm", Net.clean(cur.url), Net.SECRET.contains(cur.url) ? null : cur.ttl, 9999); upd(); }
+        else { if (has("bm", Net.clean(cur.url))) del("bm", Net.clean(cur.url)); else put("bm", Net.clean(cur.url), Net.SECRET.contains(cur.url) ? null : cur.ttl, 9999); upd(); }
     }
 
     void more() {
@@ -240,7 +262,7 @@ public class M extends U implements TextView.OnEditorActionListener, View.OnAppl
         if (cur == null) return;
         bk.setAlpha(cur.hist.size() > 1 || offHist() ? 1 : 0.3f);
         fw.setAlpha(cur.fwd.isEmpty() ? 0.3f : 1);
-        st.setText(cur.url != null && has("bm", cur.url) ? "★\uFE0E" : "☆\uFE0E");
+        st.setText(cur.url != null && has("bm", Net.clean(cur.url)) ? "★\uFE0E" : "☆\uFE0E");
     }
 
     void newTab(String u) {
@@ -410,7 +432,7 @@ public class M extends U implements TextView.OnEditorActionListener, View.OnAppl
                     public void run() {
                         if (g != t.gen) return;
                         t.busy = false;
-                        if (rr == null) { t.nav = false; if (t.body != null) t.url = prev; if (t == cur) { pb.setVisibility(View.INVISIBLE); bar.setText(t.url); } return; }
+                        if (rr == null) { t.nav = false; if (t.body != null) t.url = prev; if (t == cur) { if (t.body != null) show(t); else { pb.setVisibility(View.INVISIBLE); bar.setText(t.url); } } return; }
                         t.to = false;
                         String f = fin[0];
                         if (t.hist.isEmpty() || !t.hist.get(t.hist.size() - 1).equals(f)) t.hist.add(f);

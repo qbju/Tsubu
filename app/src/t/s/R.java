@@ -61,7 +61,7 @@ abstract class R extends N {
         o.inJustDecodeBounds = true;
         android.graphics.BitmapFactory.decodeByteArray(b, 0, b.length, o);
         int s = 1;
-        while (o.outWidth / (s * 2) >= tw) s *= 2;
+        while (o.outWidth / (s * 2) >= tw || (long) (o.outWidth / s) * (o.outHeight / s) > 8000000) s *= 2;
         o.inJustDecodeBounds = false;
         o.inSampleSize = s;
         android.graphics.Bitmap bm = android.graphics.BitmapFactory.decodeByteArray(b, 0, b.length, o);

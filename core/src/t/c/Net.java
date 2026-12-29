@@ -62,7 +62,7 @@ public abstract class Net<D> implements X509TrustManager {
 
     static Socket open(String host, int port, int ct, int rt) throws IOException {
         Socket r = new Socket();
-        r.connect(new InetSocketAddress(host, port), ct);
+        r.connect(new InetSocketAddress(IDN.toASCII(host), port), ct);
         r.setSoTimeout(rt);
         return r;
     }
@@ -94,7 +94,7 @@ public abstract class Net<D> implements X509TrustManager {
                 CTX.put(ck, ctx);
             }
         }
-        SSLSocket so = (SSLSocket) ctx.getSocketFactory().createSocket(raw, host, port, true);
+        SSLSocket so = (SSLSocket) ctx.getSocketFactory().createSocket(raw, IDN.toASCII(host), port, true);
         try { so.startHandshake(); } catch (IOException e) {
             so.close();
             if (seen[0] != null) throw new Exception("PIN\n" + k + "\n" + old + "\n" + seen[0]);
@@ -119,15 +119,16 @@ public abstract class Net<D> implements X509TrustManager {
     public byte[] raw(String u) throws Exception {
         URI x = new URI(u);
         boolean g = u.startsWith("gemini:"), go = u.startsWith("gopher:");
-        int port = x.getPort() < 0 ? (g ? 1965 : go ? 70 : u.startsWith("nex:") ? 1900 : 300) : x.getPort();
+        String host = host(u);
+        int port = port(u, g ? 1965 : go ? 70 : u.startsWith("nex:") ? 1900 : 300);
         if (!g && !go && !u.startsWith("nex:") && !u.startsWith("spartan:")) return null;
-        Socket r = open(x.getHost(), port, 15000, 30000);
+        Socket r = open(host, port, 15000, 30000);
         Socket so = r;
         try {
-            if (go) { String p = dec(x.getRawPath()); so.getOutputStream().write(((p.length() > 2 ? p.substring(2) : "") + "\r\n").getBytes("UTF-8")); return readAll(so.getInputStream()); }
+            if (go) { String p = dec(x.getRawPath()); if (p.indexOf('\r') >= 0 || p.indexOf('\n') >= 0) return null; so.getOutputStream().write(((p.length() > 2 ? p.substring(2) : "") + "\r\n").getBytes("UTF-8")); return readAll(so.getInputStream()); }
             if (u.startsWith("nex:")) { String p = x.getRawPath(); so.getOutputStream().write(((p.startsWith("/") ? p.substring(1) : p) + "\r\n").getBytes("UTF-8")); return readAll(so.getInputStream()); }
-            if (g) { so = ssl(r, x.getHost(), port); so.getOutputStream().write((u + "\r\n").getBytes("UTF-8")); }
-            else { String p = x.getRawPath(); so.getOutputStream().write((x.getHost() + " " + (p == null || p.length() == 0 ? "/" : p) + " 0\r\n").getBytes("UTF-8")); }
+            if (g) { so = ssl(r, host, port); so.getOutputStream().write((u + "\r\n").getBytes("UTF-8")); }
+            else { String p = x.getRawPath(); so.getOutputStream().write((IDN.toASCII(host) + " " + (p == null || p.length() == 0 ? "/" : p) + " 0\r\n").getBytes("UTF-8")); }
             InputStream in = so.getInputStream();
             if (!line(in).startsWith("2")) return null;
             return readAll(in);
@@ -151,10 +152,9 @@ public abstract class Net<D> implements X509TrustManager {
 
     // ---- Guppy (UDP, v0.4.x) ----
     D guppy(String u, int redirs, String[] fin) throws Exception {
-        URI x = new URI(u.replace(" ", "%20"));
         DatagramSocket ds = new DatagramSocket();
         try {
-            ds.connect(new InetSocketAddress(x.getHost(), x.getPort() < 0 ? 6775 : x.getPort()));
+            ds.connect(new InetSocketAddress(IDN.toASCII(host(u)), port(u, 6775)));
             ds.setSoTimeout(2000);
             byte[] rq = (u + "\r\n").getBytes("UTF-8");
             java.util.TreeMap<Long, byte[]> ch = new java.util.TreeMap<>();
@@ -195,7 +195,8 @@ public abstract class Net<D> implements X509TrustManager {
     /** follow a server's redirect, but only to another smolnet address */
     D redirect(String from, String meta, int redirs, String[] fin) throws Exception {
         if (redirs >= 3) return text("Too many redirects");
-        String nu = res(from, meta);
+        String base = from.startsWith("titan:") ? "gemini:" + from.substring(6).replaceFirst(";.*", "") : from;
+        String nu = res(base, meta);
         if (!nu.matches("(?i)(gemini|gopher|spartan|nex|finger|guppy)://.*")) {
             boolean web = nu.matches("(?i)(https?://|mailto:).*");
             return gem("# Redirect not followed\n\n" + (web ? "=> " + nu + "\n" : nu + "\n"), from, false, null, null);
@@ -207,6 +208,7 @@ public abstract class Net<D> implements X509TrustManager {
 
     /** load u; returns null when the host took over (a prompt, a dialog, another app) */
     public D fetch(String u, int redirs, String[] fin) throws Exception {
+        if (u.indexOf('\r') >= 0 || u.indexOf('\n') >= 0) return text("Blocked: line break in address");
         if (u.startsWith("about:")) return about(u, fin);
         int s = u.indexOf("://");
         if (s < 0) {
@@ -241,6 +243,7 @@ public abstract class Net<D> implements X509TrustManager {
             InputStream in = so.getInputStream();
             if (sch.equals("gopher")) {
                 String p = dec(path);
+                if (p.indexOf('\r') >= 0 || p.indexOf('\n') >= 0) return text("Blocked: line break in address");
                 char t = p.length() > 1 ? p.charAt(1) : '1';
                 String[] q = (p.length() > 2 ? p.substring(2) : "").split("\t", -1);
                 String sel = q[0], srch = q.length > 1 ? q[1] : "", plus = q.length > 2 ? q[2] : "";
@@ -278,7 +281,7 @@ public abstract class Net<D> implements X509TrustManager {
                 String p = q < 0 ? path : path.substring(0, q);
                 if (p.length() == 0) p = "/";
                 if (q < 0 && INP.containsKey(u)) { so.close(); ask(INP.get(u), u, false, true); return null; }
-                o.write((host + " " + p + " " + data.length + "\r\n").getBytes("UTF-8"));
+                o.write((IDN.toASCII(host) + " " + p + " " + data.length + "\r\n").getBytes("UTF-8"));
                 o.write(data);
                 String hd = line(in);
                 char st = hd.length() > 0 ? hd.charAt(0) : '?';
@@ -298,6 +301,7 @@ public abstract class Net<D> implements X509TrustManager {
             }
             // finger
             String user = dec(path.startsWith("/") ? path.substring(1) : path);
+            if (user.indexOf('\r') >= 0 || user.indexOf('\n') >= 0) return text("Blocked: line break in address");
             o.write((user + "\r\n").getBytes("UTF-8"));
             return mono(new String(readAll(in), "UTF-8"));
         } finally {
@@ -306,15 +310,16 @@ public abstract class Net<D> implements X509TrustManager {
     }
 
     /** fetch a .gmi.style file (cached; "" = none). net[0]: may go to the network; net[1] set when it wanted to. */
-    public String stl(String u, boolean[] net) {
+    public String stl(String u, boolean[] net, String page) {
+        if (!u.startsWith("gemini://") || u.indexOf('?') >= 0) return "";
         String c = SC.get(u);
         if (c != null) return c;
         if (!net[0]) { net[1] = true; return ""; }
         c = "";
         try {
-            URI x = new URI(u);
-            int port = x.getPort() < 0 ? 1965 : x.getPort();
-            SSLSocket so = ssl(open(x.getHost(), port, 10000, 15000), x.getHost(), port);
+            String host = host(u);
+            int port = port(u, 1965);
+            SSLSocket so = ssl(open(host, port, 10000, 15000), host, port, host.equalsIgnoreCase(host(page)) ? "id:" + host : "");
             so.getOutputStream().write((u + "\r\n").getBytes("UTF-8"));
             InputStream in = so.getInputStream();
             if (line(in).startsWith("2")) {
@@ -335,21 +340,21 @@ public abstract class Net<D> implements X509TrustManager {
         if (i >= 0) {
             String v = meta.substring(i + 6).split(";")[0].trim();
             if (v.equalsIgnoreCase("none")) return null;
-            s = stl(res(u, v), net);
+            s = stl(res(u, v), net, u);
         } else if ((dc = decl(body)) != null) {
-            s = stl(res(u, dc), net);
+            s = stl(res(u, dc), net, u);
         } else if (gsMode() == 0) {
             return null;
         } else {
             int q = u.indexOf('?');
             String b = q < 0 ? u : u.substring(0, q);
-            if (b.endsWith(".gmi")) s = stl(b + ".style", net);
+            if (b.endsWith(".gmi")) s = stl(b + ".style", net, u);
             if (s == null || s.length() == 0) {
                 String d = b.substring(0, b.lastIndexOf('/'));
                 int h = d.indexOf("://");
                 int k = d.lastIndexOf('/');
                 String name = k <= h + 2 ? "root" : d.substring(k + 1);
-                s = stl(res(b, name + ".gmi.style"), net);
+                s = stl(res(b, name + ".gmi.style"), net, u);
             }
         }
         if (s == null || s.length() == 0) return null;

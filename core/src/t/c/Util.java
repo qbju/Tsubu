@@ -7,6 +7,27 @@ import java.net.*;
 public final class Util {
     private Util() { }
 
+    /** host (no brackets) of a URL; works for non-ASCII and "_" names, where URI.getHost() is null */
+    public static String host(String u) {
+        String a = u.substring(u.indexOf("://") + 3).split("[/?#]", 2)[0];
+        int c = a.lastIndexOf(':');
+        if (c > a.lastIndexOf(']')) a = a.substring(0, c);
+        return a.startsWith("[") ? a.substring(1, a.length() - 1) : a;
+    }
+
+    public static int port(String u, int d) {
+        String a = u.substring(u.indexOf("://") + 3).split("[/?#]", 2)[0];
+        int c = a.lastIndexOf(':');
+        return c > a.lastIndexOf(']') && c + 1 < a.length() ? Integer.parseInt(a.substring(c + 1)) : d;
+    }
+
+    /** lower case that keeps every index in place (String.toLowerCase can change the length) */
+    public static String low(String s) {
+        char[] c = s.toCharArray();
+        for (int i = 0; i < c.length; i++) c[i] = Character.toLowerCase(c[i]);
+        return new String(c);
+    }
+
     public static boolean isImg(String u) {
         int q = u.indexOf('?');
         String x = (q < 0 ? u : u.substring(0, q)).toLowerCase();
