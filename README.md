@@ -1,5 +1,7 @@
 # tsubu
 
+[English](README.md) · [日本語](README.ja.md)
+
 A tiny all-in-one smolnet browser. The Android APK is under 50 KB (v0.33: 47,896 bytes), with a desktop build for Linux, Windows and macOS sharing the same network code.
 
 Site and downloads: https://tsubu.surge.sh · Releases: see the GitHub Releases page (`v<version>` tags).
