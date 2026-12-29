@@ -231,7 +231,7 @@ public abstract class Net<D> implements X509TrustManager {
         }
         if (sch.equals("misfin")) return misfin(u);
         if (sch.equals("guppy")) return guppy(u, redirs, fin);
-        int port = sch.equals("gemini") || sch.equals("titan") ? 1965 : sch.equals("gopher") ? 70 : sch.equals("spartan") ? 300 : sch.equals("nex") ? 1900 : sch.equals("finger") ? 79 : -1;
+        int port = sch.equals("gemini") || sch.equals("titan") ? 1965 : sch.equals("gopher") ? 70 : sch.equals("spartan") ? 300 : sch.equals("nex") ? 1900 : sch.equals("finger") ? 79 : sch.equals("dict") ? 2628 : sch.equals("nntp") || sch.equals("news") ? 119 : sch.equals("nntps") || sch.equals("snews") ? 563 : -1;
         if (port < 0) { external(u); return null; }
         int c = hp.lastIndexOf(':');
         if (c > hp.lastIndexOf(']')) { port = Integer.parseInt(hp.substring(c + 1)); host = hp.substring(0, c); }
@@ -239,6 +239,16 @@ public abstract class Net<D> implements X509TrustManager {
         Socket so = open(host, port, 15000, 30000);
         try {
             if (sch.equals("gemini") || sch.equals("titan")) return gemini(so, host, port, u, redirs, fin, up);
+            if (sch.equals("dict") || sch.equals("nntp") || sch.equals("news") || sch.equals("nntps") || sch.equals("snews")) {
+                if (sch.equals("nntps") || sch.equals("snews")) so = ssl(so, host, port);
+                int qi = path.indexOf('?');
+                String pp = qi < 0 ? path : path.substring(0, qi), q = qi < 0 ? null : path.substring(qi + 1);
+                String base = sch + "://" + hp + "/";
+                InputStream bi = new java.io.BufferedInputStream(so.getInputStream());
+                String g = sch.equals("dict") ? Old.dict(bi, so.getOutputStream(), base, pp, q, fin) : Old.news(bi, so.getOutputStream(), base, pp, q, fin);
+                if (g == null) { so.close(); ask(sch.equals("dict") ? "Word to look up" : "Find a group", u.replaceFirst("\\?.*", ""), false, false); return null; }
+                return gem(g, u, false, fin, null);
+            }
             OutputStream o = so.getOutputStream();
             InputStream in = so.getInputStream();
             if (sch.equals("gopher")) {
