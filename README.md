@@ -2,91 +2,51 @@
 
 [English](README.md) · [日本語](README.ja.md)
 
-A tiny all-in-one smolnet browser. The Android APK is under 50 KB (v0.33: 47,896 bytes), with a desktop build for Linux, Windows and macOS sharing the same network code.
+A whole smolnet browser in one grain of rice: under 50 KB on Android, no ads, no tracking, and the only permission it asks for is the internet.
 
-Site and downloads: https://tsubu.surge.sh · Releases: see the GitHub Releases page (`v<version>` tags).
+Open Gemini capsules, Gopher holes, Spartan, Nex, Scroll and more from one address bar, chat on IRC, look up words, and read Usenet.
 
-## Protocols
+## Get it
 
-| Scheme | Port | Notes |
-| --- | --- | --- |
-| `gemini://` | 1965 | TLS with TOFU pinning, input prompts, redirects (smolnet only), client certificates (create or PEM import), Gemstyle |
-| `titan://` | 1965 | upload text to a Gemini server |
-| `scroll://` | 5699 | Gemini's sibling: TLS + TOFU, asks for `ja,en`, metadata lines skipped, `=:` prompt links |
-| `gopher://` | 70 | menus, text, type 7 search, Gopher+ forms (ASK) |
-| `spartan://` | 300 | `=:` input links and direct input |
-| `nex://` | 1900 | directory listings |
-| `finger://` | 79 | user plans |
-| `guppy://` | 6775/udp | chunked transfer with acks |
-| `misfin://` | 1958 | send Gemini-style mail (needs an identity) |
-| `irc://` `ircs://` | 6667 / 6697 | `irc://[nick@]host[:port]/channel`, opens as a chat tab; TLS pinned like Gemini |
-| `dict://` | 2628 | look up a word; suggests close matches when nothing is found |
-| `nntp://` `news://` `nntps://` `snews://` | 119 / 563 | Usenet groups, overviews and articles, read only (MIME, ISO-2022-JP) |
+- **Android 7.0 or newer**: download the APK from https://tsubu.surge.sh (or the latest GitHub release) and install it.
+- **Linux, Windows, macOS**: download `tsubu-desktop.jar` and run `java -jar tsubu-desktop.jar` (Java 11 or newer). Same features as the Android app.
 
-`mailto:`, `tel:`, `xmpp:`, `magnet:` and web links are handed to the system.
+## Where to start
 
-## Features
+The home page has a link for each protocol. A few good first stops:
 
-- Tabs (restored on restart), back/forward with page cache, long-press history, reload
-- Bookmarks, history, feed subscriptions (gemsub), find in page
-- Inline images, ANSI colours, preformatted text, infinite-scroll rendering of long pages
-- Gemstyle support, fonts, light/dark themes, accent colours
-- Long-press link menu, input dialogs, identity manager, pinned-certificate list
-- Android 7.0+ (minSdk 24), INTERNET permission only, no AndroidX, no Gradle
+- `gemini://geminiprotocol.net/` what Gemini is
+- `gopher://gopher.floodgap.com/` a big Gopher hole
+- `gemini://aurasearch.ddns.net/s/` search Gemini, Nex, Spartan and Scroll
+- `ircs://irc.libera.chat/libera` IRC on Libera.Chat
+- `dict://dict.org/` a dictionary
 
-## Downloads
+## What you can type
 
-| Build | Where | Notes |
-| --- | --- | --- |
-| tsubu (Android) | `main` → site + release | the main app |
-| tsubu-desktop.jar | `main` → site + release | `java -jar tsubu-desktop.jar` (Java 11+), Swing UI, same features |
-| tsubu-lite | `lite` branch → release zips | core as a GraalVM native-image library + FLTK window, per OS |
-| tsubu-mini | `mini` branch | the original v0.1, kept as a separate package |
-| fat-tsubu | `fat` branch | a joke build with a 1.6 MB icon |
+| Address | What it is |
+| --- | --- |
+| `gemini://` | the main smolnet protocol |
+| `gopher://` | menus and text from the 90s, still alive |
+| `spartan://`, `nex://`, `scroll://`, `guppy://` | smaller Gemini-like protocols |
+| `finger://host/user` | someone's plan |
+| `irc://[nick@]host/channel`, `ircs://…` | opens a chat tab |
+| `dict://dict.org/word` | look up a word |
+| `news://`, `nntp://`, `nntps://` | read Usenet groups |
+| `titan://` | upload text to a capsule that allows it |
+| `misfin://` | send Gemini-style mail (from the ⋯ menu) |
 
-## Layout
+Web, `mailto:` and `tel:` links open in your usual apps.
 
-- `core/src/t/c/` pure Java, shared by every build
-  - `Net.java` every protocol on the wire, TOFU hooks, Gemstyle lookup; the host app answers its prompts
-  - `Irc.java` IRC client (keepalive, reconnect)
-  - `Old.java` DICT (RFC 2229) and NNTP/Usenet
-  - `Util.java` URLs, the shared line layer, Gopher menu parser, Gemstyle parsing, base64/PEM helpers
-- `app/` Android, one Activity split into layers, each building on the one before
-  - `B.java` shared state, prefs, helpers, TOFU trust manager
-  - `N.java` hooks core's `Net` up to Android (prefs, AndroidKeyStore client certs, about: pages, Misfin)
-  - `R.java` rendering: gemtext, gopher menus, nex dirs, ANSI, Gemstyle, images
-  - `U.java` settings, find, identities, input, upload, menus
-  - `M.java` the Activity: lifecycle, tabs, navigation, IRC tabs
-  - `D.java` one small class for every dialog and UI hop (`k` says what, `a` holds its values)
-  - `T.java` tab state, `L.java` link span, `K.java` client-certificate key manager
-  - `assets/home.gmi` + `home.gmi.style` the built-in home page and its Gemstyle
-  - `tools/z.py` zopfli repack (resources.arsc stays stored and aligned), `tools/S.java` minimal v2 signer (ECDSA P-256, no 4 KB padding)
-- `desktop/` Swing window (`t/d/Main.java`, client certificates in `Ids.java`), R8 + solid zopfli stream with a tiny loader in `boot/Z.java`
-- `site/` the tsubu.surge.sh page; CI drops the downloads in at build time
-- `sizes.md` APK size per version
+## How to use it
 
-## Build
-
-Android needs build-tools 35.0.0, platform android-35, JDK 21 and Python with `zopfli`.
-
-```
-pip install zopfli
-KS=path/to/tsubu.jks KSP=path/to/tsubu.pass ./app/build.sh    # app/out/tsubu.apk
-./desktop/build.sh                                             # desktop/out/tsubu.jar
-```
-
-Bump `versionCode` / `versionName` in `app/AndroidManifest.xml` for each release.
-
-## CI
-
-`.github/workflows/build.yml` runs on every push to `main`: builds the APK, tsubu-mini and fat-tsubu (from their branches) and the desktop jar, publishes `site/` to tsubu.surge.sh, and creates or refreshes the GitHub release `v<versionName>` with SHA256SUMS. Pushing `lite` builds the lite zips and adds them to the same release.
-
-Secrets: `KEYSTORE_B64`, `KEYSTORE_PASS`, `SURGE_LOGIN`, `SURGE_TOKEN`. Without `KEYSTORE_B64` it builds with a throwaway key and does not publish.
-
-## Size rules
-
-No AndroidX, no layout XML, few classes, one listener class for dialogs, shared core code, R8, zopfli, v2 signing only. New features need size cuts first to stay under 50 KB.
+- **Tabs**: ＋ opens a tab. Tabs come back after a restart.
+- **Back**: tap to go back, long-press to pick from the page's history.
+- **Links**: long-press for Open, Open in new tab, Copy link.
+- **⋯ menu**: reload, find in page, bookmarks, history, feeds, subscribe to a page, set as home page, save page, share link, send Misfin mail, settings.
+- **Settings**: font, light or dark theme, accent colour, page styles (Gemstyle), your identities, remembered certificates, clearing history.
+- **Identities**: when a capsule asks for a certificate, tsubu offers to create one for that site. You can also import a PEM file.
+- **Safety**: tsubu remembers each server's certificate the first time and warns you if it changes.
 
 ## License
 
-MIT
+MIT. Building it yourself: see [DEVELOPING.md](DEVELOPING.md).
