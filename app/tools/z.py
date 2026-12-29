@@ -7,7 +7,7 @@ for i in src.infolist():
     if i.filename == 'resources.arsc' or i.compress_type == 0:
         meth, comp = 0, data
     else:
-        meth, comp = 8, zz.compress(data, numiterations=60)[2:-4]  # raw deflate
+        meth, comp = 8, zz.compress(data, numiterations=500)[2:-4]  # raw deflate
     off = len(out); extra = b''
     if meth == 0:
         pad = (-(off + 30 + len(name))) % 4; extra = b'\0' * pad

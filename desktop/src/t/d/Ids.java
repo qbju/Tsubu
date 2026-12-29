@@ -1,5 +1,6 @@
 package t.d;
 
+import static t.c.Util.*;
 import java.io.*;
 import java.math.BigInteger;
 import java.net.Socket;
@@ -64,20 +65,6 @@ public final class Ids {
     }
 
     // ---- making a self-signed certificate with plain JDK APIs (EC P-256, ECDSA-SHA256) ----
-    static byte[] der(int tag, byte[]... parts) {
-        ByteArrayOutputStream o = new ByteArrayOutputStream();
-        int n = 0;
-        for (byte[] p : parts) n += p.length;
-        o.write(tag);
-        if (n < 128) o.write(n);
-        else if (n < 256) { o.write(0x81); o.write(n); }
-        else if (n < 65536) { o.write(0x82); o.write(n >> 8); o.write(n); }
-        else { o.write(0x83); o.write(n >> 16); o.write(n >> 8); o.write(n); }
-        for (byte[] p : parts) o.write(p, 0, p.length);
-        return o.toByteArray();
-    }
-
-    static byte[] hx(String h) { byte[] b = new byte[h.length() / 2]; for (int i = 0; i < b.length; i++) b[i] = (byte) Integer.parseInt(h.substring(i * 2, i * 2 + 2), 16); return b; }
 
     static byte[] name(String cn) throws Exception {
         // Name ::= SEQUENCE { SET { SEQUENCE { OID 2.5.4.3, UTF8String } } }
@@ -116,13 +103,6 @@ public final class Ids {
         save();
     }
 
-    static byte[] pem(String pem, String type) {
-        int a = pem.indexOf("-----BEGIN " + type + "-----");
-        if (a < 0) return null;
-        a = pem.indexOf('\n', a);
-        int b = pem.indexOf("-----END", a);
-        return Base64.getMimeDecoder().decode(pem.substring(a, b).trim());
-    }
 
     /** import a PEM holding a certificate and its private key (PKCS#8, PKCS#1 RSA or SEC1 EC P-256) */
     public static String importPem(String pemText, String al) throws Exception {

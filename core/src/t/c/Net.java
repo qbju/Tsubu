@@ -125,9 +125,9 @@ public abstract class Net<D> implements X509TrustManager {
         Socket r = open(host, port, 15000, 30000);
         Socket so = r;
         try {
-            if (go) { String p = dec(x.getRawPath()); if (p.indexOf('\r') >= 0 || p.indexOf('\n') >= 0) return null; so.getOutputStream().write(((p.length() > 2 ? p.substring(2) : "") + "\r\n").getBytes("UTF-8")); return readAll(so.getInputStream()); }
-            if (u.startsWith("nex:")) { String p = x.getRawPath(); so.getOutputStream().write(((p.startsWith("/") ? p.substring(1) : p) + "\r\n").getBytes("UTF-8")); return readAll(so.getInputStream()); }
-            if (g) { so = ssl(r, host, port); so.getOutputStream().write((u + "\r\n").getBytes("UTF-8")); }
+            if (go) { String p = dec(x.getRawPath()); if (p.indexOf('\r') >= 0 || p.indexOf('\n') >= 0) return null; put(so.getOutputStream(), (p.length() > 2 ? p.substring(2) : "")); return readAll(so.getInputStream()); }
+            if (u.startsWith("nex:")) { String p = x.getRawPath(); put(so.getOutputStream(), (p.startsWith("/") ? p.substring(1) : p)); return readAll(so.getInputStream()); }
+            if (g) { so = ssl(r, host, port); put(so.getOutputStream(), u); }
             else { String p = x.getRawPath(); so.getOutputStream().write((IDN.toASCII(host) + " " + (p == null || p.length() == 0 ? "/" : p) + " 0\r\n").getBytes("UTF-8")); }
             InputStream in = so.getInputStream();
             if (!line(in).startsWith("2")) return null;
@@ -271,7 +271,7 @@ public abstract class Net<D> implements X509TrustManager {
                         plus = "+";
                     } else { o.write((sel + "\t+\t1\r\n+-1\r\n" + gask + ".\r\n").getBytes("UTF-8")); gask = null; plus = "+"; sel = null; }
                 }
-                if (sel != null) o.write((sel + (srch.length() > 0 ? "\t" + srch : "") + (plus.length() > 0 ? "\t" + plus : "") + "\r\n").getBytes("UTF-8"));
+                if (sel != null) put(o, sel + (srch.length() > 0 ? "\t" + srch : "") + (plus.length() > 0 ? "\t" + plus : ""));
                 byte[] b = readAll(in);
                 if (plus.length() > 0) {
                     int e = 0;
@@ -291,7 +291,7 @@ public abstract class Net<D> implements X509TrustManager {
                 String p = q < 0 ? path : path.substring(0, q);
                 if (p.length() == 0) p = "/";
                 if (q < 0 && INP.containsKey(u)) { so.close(); ask(INP.get(u), u, false, true); return null; }
-                o.write((IDN.toASCII(host) + " " + p + " " + data.length + "\r\n").getBytes("UTF-8"));
+                put(o, IDN.toASCII(host) + " " + p + " " + data.length);
                 o.write(data);
                 String hd = line(in);
                 char st = hd.length() > 0 ? hd.charAt(0) : '?';
@@ -304,7 +304,7 @@ public abstract class Net<D> implements X509TrustManager {
             }
             if (sch.equals("nex")) {
                 String p = path.startsWith("/") ? path.substring(1) : path;
-                o.write((p + "\r\n").getBytes("UTF-8"));
+                put(o, p);
                 String body = new String(readAll(in), "UTF-8");
                 if (p.length() == 0 || p.endsWith("/")) return nexdir(body, u);
                 return p.endsWith(".gmi") ? gem(body, u, false, fin, null) : mono(body);
@@ -312,7 +312,7 @@ public abstract class Net<D> implements X509TrustManager {
             // finger
             String user = dec(path.startsWith("/") ? path.substring(1) : path);
             if (user.indexOf('\r') >= 0 || user.indexOf('\n') >= 0) return text("Blocked: line break in address");
-            o.write((user + "\r\n").getBytes("UTF-8"));
+            put(o, user);
             return mono(new String(readAll(in), "UTF-8"));
         } finally {
             try { so.close(); } catch (Exception e) { }
@@ -330,7 +330,7 @@ public abstract class Net<D> implements X509TrustManager {
             String host = host(u);
             int port = port(u, 1965);
             SSLSocket so = ssl(open(host, port, 10000, 15000), host, port, host.equalsIgnoreCase(host(page)) ? "id:" + host : "");
-            so.getOutputStream().write((u + "\r\n").getBytes("UTF-8"));
+            put(so.getOutputStream(), u);
             InputStream in = so.getInputStream();
             if (line(in).startsWith("2")) {
                 byte[] b = readAll(in);
@@ -379,7 +379,7 @@ public abstract class Net<D> implements X509TrustManager {
             return gem("# Certificate changed\n\n" + p[1] + " now presents a different certificate than the one first seen.\n\nOld: " + p[2] + "\nNew: " + p[3] + "\n\n=> about:forget?" + TOKEN + "&" + p[1] + " Forget the old one (then reload)\n", u, false, null, null);
         }
         OutputStream o = so.getOutputStream();
-        o.write((u + "\r\n").getBytes("UTF-8"));
+        put(o, u);
         if (up != null) o.write(up);
         o.flush();
         InputStream in = so.getInputStream();

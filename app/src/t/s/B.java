@@ -144,25 +144,6 @@ abstract class B extends Activity {
         return b.length() == 0 ? "(empty)\n" : b.toString();
     }
 
-    static byte[] pemBlock(String pem, String type) {
-        int a = pem.indexOf("-----BEGIN " + type + "-----");
-        if (a < 0) return null;
-        a = pem.indexOf('\n', a);
-        int b = pem.indexOf("-----END", a);
-        return android.util.Base64.decode(pem.substring(a, b), 0);
-    }
-
-    static byte[] der(int tag, byte[]... parts) {
-        java.io.ByteArrayOutputStream o = new java.io.ByteArrayOutputStream();
-        int n = 0;
-        for (byte[] p : parts) n += p.length;
-        o.write(tag);
-        if (n < 128) o.write(n); else if (n < 256) { o.write(0x81); o.write(n); } else { o.write(0x82); o.write(n >> 8); o.write(n); }
-        for (byte[] p : parts) o.write(p, 0, p.length);
-        return o.toByteArray();
-    }
-
-    static byte[] hx(String h) { byte[] b = new byte[h.length() / 2]; for (int i = 0; i < b.length; i++) b[i] = (byte) Integer.parseInt(h.substring(i * 2, i * 2 + 2), 16); return b; }
 
     // ---- settings ----
     TextView opt(LinearLayout row, String label, boolean on) {

@@ -231,9 +231,9 @@ abstract class U extends R {
                     final String al = "id:" + e.getText().toString().trim();
                     final Runnable doImport = new Runnable() { public void run() {
                     try {
-                        X509Certificate c = (X509Certificate) java.security.cert.CertificateFactory.getInstance("X.509").generateCertificate(new java.io.ByteArrayInputStream(pemBlock(pem, "CERTIFICATE")));
+                        X509Certificate c = (X509Certificate) java.security.cert.CertificateFactory.getInstance("X.509").generateCertificate(new java.io.ByteArrayInputStream(pem(pem, "CERTIFICATE")));
                         String alg = c.getPublicKey().getAlgorithm();
-                        byte[] k = pemBlock(pem, "PRIVATE KEY"), r = pemBlock(pem, "RSA PRIVATE KEY"), ec = pemBlock(pem, "EC PRIVATE KEY");
+                        byte[] k = pem(pem, "PRIVATE KEY"), r = pem(pem, "RSA PRIVATE KEY"), ec = pem(pem, "EC PRIVATE KEY");
                         if (k == null && r != null) k = der(0x30, hx("020100300d06092a864886f70d0101010500"), der(4, r));
                         if (k == null && ec != null) k = der(0x30, hx("020100301306072a8648ce3d020106082a8648ce3d030107"), der(4, ec));
                         java.security.PrivateKey pk = java.security.KeyFactory.getInstance(alg).generatePrivate(new java.security.spec.PKCS8EncodedKeySpec(k));
