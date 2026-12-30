@@ -21,3 +21,4 @@
 | 2026-12-28 | 0.17 (vc17) | ~34,5xx | M.java split into B/N/R/U/M + T/L/K; home page as assets/home.gmi + home.gmi.style (+~630 B for the two asset entries) |
 | 2026-12-28 | 0.18 (vc18) | 34,806 | wire moved to core/ (t.c.Net, t.c.Util) shared with desktop; desktop tsubu.jar 23,610 B |
 | 2026-12-30 | 0.35 (vc35) | 47865 | text:// (v0.34) + home page compiled into H.java (no assets) |
+| 2026-12-30 | 0.36 (vc36) | 48144 | v0.36: Kepler (kepler:// plain on 2009, keplers:// TLS + TOFU on 10009; request 'URL 0 ja,en', 2x header 'length updated expires mime'); no keplers->kepler redirect; Lars the Bear on the home page |
