@@ -129,7 +129,7 @@ jobs:
           OLD=$(grep -oE '・[0-9]+ KB\)' site/index.html | head -1 | grep -oE '[0-9]+')
           sed -i -E "s/tsubu-[0-9]+\.[0-9]+\.apk/tsubu-$V.apk/g; s/v[0-9]+\.[0-9]+(・|（| · )/v$V\1/g; s/([^0-9])$OLD KB/\1$KB KB/g; s/[0-9]+ KB(<\/span>。通常版)/$MKB KB\1/" site/index.html
           sed -i -E "s/<!--kb-->[^<]*<!--\/kb-->/<!--kb-->$KB KB<!--\/kb-->/g; s/<!--v-->[^<]*<!--\/v-->/<!--v-->v$V<!--\/v-->/g" README.md README.ja.md
-          grep -q "| $V (vc$VC) |" sizes.md || echo "| $(TZ=Asia/Tokyo date +%F) | $V (vc$VC) | $B | CI: $MSG |" >> sizes.md
+          grep -q "| $V (vc$VC) |" sizes.md || echo "| $(TZ=Asia/Tokyo date +%F) | $V (vc$VC) | $B | $MSG |" >> sizes.md
           git add README.md README.ja.md sizes.md site/index.html
           if git diff --cached --quiet; then echo "nothing to write back"; exit 0; fi
           git -c user.name=github-actions -c user.email=41898282+github-actions[bot]@users.noreply.github.com commit -q -m "docs: v$V is $B bytes ($KB KB) [skip ci]"
