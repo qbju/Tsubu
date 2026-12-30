@@ -197,10 +197,12 @@ public abstract class Net<D> implements X509TrustManager {
         if (redirs >= 3) return text("Too many redirects");
         String base = from.startsWith("titan:") ? "gemini:" + from.substring(6).replaceFirst(";.*", "") : from;
         String nu = res(base, meta);
-        if (!nu.matches("(?i)(gemini|gopher|spartan|nex|finger|guppy|scroll|text)://.*")) {
+        if (!nu.matches("(?i)(gemini|gopher|spartan|nex|finger|guppy|scroll|text|keplers?)://.*")) {
             boolean web = nu.matches("(?i)(https?://|mailto:).*");
             return gem("# Redirect not followed\n\n" + (web ? "=> " + nu + "\n" : nu + "\n"), from, false, null, null);
         }
+        // keplers -> plain kepler would leave TLS (Kepler spec 4.7)
+        if (from.startsWith("keplers:") && nu.startsWith("kepler:")) return gem("# Redirect not followed\n\nIt leaves TLS.\n\n=> " + nu + "\n", from, false, null, null);
         if (SECRET.contains(from)) SECRET.add(nu);
         fin[0] = nu;
         return fetch(nu, redirs + 1, fin);
@@ -231,14 +233,14 @@ public abstract class Net<D> implements X509TrustManager {
         }
         if (sch.equals("misfin")) return misfin(u);
         if (sch.equals("guppy")) return guppy(u, redirs, fin);
-        int port = sch.equals("gemini") || sch.equals("titan") ? 1965 : sch.equals("scroll") ? 5699 : sch.equals("gopher") ? 70 : sch.equals("spartan") ? 300 : sch.equals("nex") ? 1900 : sch.equals("finger") ? 79 : sch.equals("text") ? 1961 : sch.equals("dict") ? 2628 : sch.equals("nntp") || sch.equals("news") ? 119 : sch.equals("nntps") || sch.equals("snews") ? 563 : -1;
+        int port = sch.equals("gemini") || sch.equals("titan") ? 1965 : sch.equals("scroll") ? 5699 : sch.equals("gopher") ? 70 : sch.equals("spartan") ? 300 : sch.equals("nex") ? 1900 : sch.equals("finger") ? 79 : sch.equals("text") ? 1961 : sch.equals("kepler") ? 2009 : sch.equals("keplers") ? 10009 : sch.equals("dict") ? 2628 : sch.equals("nntp") || sch.equals("news") ? 119 : sch.equals("nntps") || sch.equals("snews") ? 563 : -1;
         if (port < 0) { external(u); return null; }
         int c = hp.lastIndexOf(':');
         if (c > hp.lastIndexOf(']')) { port = Integer.parseInt(hp.substring(c + 1)); host = hp.substring(0, c); }
         if (host.startsWith("[")) host = host.substring(1, host.length() - 1);
         Socket so = open(host, port, 15000, 30000);
         try {
-            if (sch.equals("gemini") || sch.equals("titan") || sch.equals("scroll")) return gemini(so, host, port, u, redirs, fin, up);
+            if (sch.equals("gemini") || sch.equals("titan") || sch.equals("scroll") || sch.startsWith("kepler")) return gemini(so, host, port, u, redirs, fin, up);
             if (sch.equals("dict") || sch.equals("nntp") || sch.equals("news") || sch.equals("nntps") || sch.equals("snews")) {
                 if (sch.equals("nntps") || sch.equals("snews")) so = ssl(so, host, port);
                 int qi = path.indexOf('?');
@@ -403,11 +405,13 @@ public abstract class Net<D> implements X509TrustManager {
     }
 
     D gemini(Socket raw, String host, int port, String u, int redirs, String[] fin, byte[] up) throws Exception {
-        SSLSocket so;
-        try { so = ssl(raw, host, port); } catch (Exception e) { return changed(e, u); }
+        // Kepler: Gemini plus "last_cached language" in the request and "length updated expires mime" on 2x; kepler:// is plain TCP
+        boolean sc = u.startsWith("scroll:"), kp = u.startsWith("kepler");
+        Socket so;
+        if (u.startsWith("kepler:")) so = raw;
+        else try { so = ssl(raw, host, port); } catch (Exception e) { return changed(e, u); }
         OutputStream o = so.getOutputStream();
-        boolean sc = u.startsWith("scroll:");
-        put(o, sc ? u + " ja,en\t" : u);
+        put(o, sc ? u + " ja,en\t" : kp ? u + " 0 ja,en" : u);
         if (up != null) o.write(up);
         o.flush();
         InputStream in = so.getInputStream();
@@ -419,6 +423,7 @@ public abstract class Net<D> implements X509TrustManager {
         if (st == '3') { so.close(); return redirect(u, meta, redirs, fin); }
         if (st != '2') return text("Gemini " + hd);
         if (sc) { line(in); line(in); line(in); if (meta.startsWith("text/scroll")) meta = "text/gemini"; }
+        if (kp) { String m = ""; for (String w : meta.split(" ")) if (w.indexOf('/') > 0) m = w; meta = m; }
         byte[] b = readAll(in);
         so.close();
         boolean[] net = {styleNow(), false};

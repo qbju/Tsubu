@@ -29,6 +29,7 @@ Gemini のカプセル、Gopher、Spartan、Nex、Scroll などをひとつの�
 | `gopher://` | 90 年代から続くメニューとテキストの世界 |
 | `spartan://`、`nex://`、`scroll://`、`guppy://` | Gemini に近い小さなプロトコル |
 | `text://` | Text Protocol。ポート 1965（`text://host:1965/`）は TLS |
+| `kepler://`、`keplers://` | Kepler（キャッシュ情報つきの Gemini 派生）。`kepler` は平文 2009、`keplers` は TLS 10009 |
 | `finger://host/user` | その人の近況（.plan） |
 | `irc://[nick@]host/channel`、`ircs://…` | チャットタブで開く |
 | `dict://dict.org/単語` | 単語を引く |

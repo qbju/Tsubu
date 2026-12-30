@@ -29,6 +29,7 @@ The home page has a link for each protocol. A few good first stops:
 | `gopher://` | menus and text from the 90s, still alive |
 | `spartan://`, `nex://`, `scroll://`, `guppy://` | smaller Gemini-like protocols |
 | `text://` | Text Protocol; port 1965 (`text://host:1965/`) uses TLS |
+| `kepler://`, `keplers://` | Kepler: Gemini with caching fields; `kepler` is plain TCP (2009), `keplers` TLS (10009) |
 | `finger://host/user` | someone's plan |
 | `irc://[nick@]host/channel`, `ircs://…` | opens a chat tab |
 | `dict://dict.org/word` | look up a word |
