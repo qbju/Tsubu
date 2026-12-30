@@ -8,8 +8,9 @@ export JAVA_HOME=${JAVA_HOME:-/usr/lib/jvm/java-21-openjdk-amd64}; J=$JAVA_HOME/
 PY=${PY:-python3}
 rm -rf out; mkdir -p out/c out/dex
 $BT/aapt2 compile --dir res -o out/res.zip
-$BT/aapt2 link -I $AJ --manifest AndroidManifest.xml -A assets -o out/base.apk out/res.zip --no-version-vectors
-$J/javac -nowarn -source 8 -target 8 -bootclasspath $AJ -d out/c $(find src ../core/src -name '*.java')
+$BT/aapt2 link -I $AJ --manifest AndroidManifest.xml -o out/base.apk out/res.zip --no-version-vectors --no-compile-sdk-metadata
+$PY tools/h.py assets out/gen
+$J/javac -nowarn -g:none -encoding UTF-8 -source 8 -target 8 -bootclasspath $AJ -d out/c $(find src ../core/src out/gen -name '*.java')
 (cd out/c && $J/jar cf ../c.jar .)
 $J/java -cp $BT/lib/d8.jar com.android.tools.r8.R8 --release --min-api 24 --lib $AJ --pg-conf proguard.pro --output out/dex out/c.jar
 cp out/base.apk out/u.apk; (cd out/dex && zip -q -9 ../u.apk classes.dex)

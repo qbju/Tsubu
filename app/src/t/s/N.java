@@ -96,9 +96,9 @@ abstract class N extends B {
         if (u.equals("about:clearhistory?" + Net.TOKEN)) { sp.edit().remove("hi").apply(); return "History cleared."; }
         if (u.equals("about:feeds")) { fin[1] = "Feeds"; return gem(feeds(), u, false, null, null); }
         fin[1] = "tsubu";
-        java.util.HashMap<String, String> hs = sp.getBoolean("gs", true) ? pst(as("home.gmi.style")) : null;
+        java.util.HashMap<String, String> hs = sp.getBoolean("gs", true) ? pst(H.STYLE) : null;
         if (hs != null) { fin[2] = hs.get(nt ? "dark-back-color" : "light-back-color"); fin[3] = hs.get("line-spacing"); }
-        return gem(as("home.gmi") + "\n## bookmarks\n" + lst("bm", "=> ", "\n"), u, false, fin, hs);
+        return gem(H.GMI + "\n## bookmarks\n" + lst("bm", "=> ", "\n"), u, false, fin, hs);
     }
 
     String misfinMsg(String u) {

@@ -77,10 +77,6 @@ abstract class B extends Activity {
 
 
 
-    // read a bundled file from assets/ (home.gmi, home.gmi.style)
-    String as(String n) {
-        try { return new String(readAll(getAssets().open(n)), "UTF-8"); } catch (Exception e) { return ""; }
-    }
 
     static java.security.KeyStore KS;
     static synchronized java.security.KeyStore ks() throws Exception { if (KS == null) { KS = java.security.KeyStore.getInstance("AndroidKeyStore"); KS.load(null); } return KS; }

@@ -15,7 +15,7 @@
   - `M.java` the Activity: lifecycle, tabs, navigation, IRC tabs
   - `D.java` one small class for every dialog and UI hop (`k` says what, `a` holds its values)
   - `T.java` tab state, `L.java` link span, `K.java` client-certificate key manager
-  - `assets/home.gmi` + `home.gmi.style` the built-in home page and its Gemstyle
+  - `assets/home.gmi` + `home.gmi.style` the built-in home page and its Gemstyle (compiled into the app by `tools/h.py`)
   - `tools/z.py` zopfli repack (resources.arsc stays stored and aligned), `tools/S.java` minimal v2 signer (ECDSA P-256, no 4 KB padding)
 - `desktop/` Swing window (`t/d/Main.java`, client certificates in `Ids.java`), R8 + solid zopfli stream with a tiny loader in `boot/Z.java`
 - `site/` the tsubu.surge.sh page; CI drops the downloads in at build time
