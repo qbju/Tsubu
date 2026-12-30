@@ -113,6 +113,21 @@ jobs:
           fi
           gh release upload "v$V" rel/* --clobber
 
+      - name: Write version and size back to README, site and sizes.md
+        if: env.REAL_KEY == '1' && github.ref == 'refs/heads/main'
+        run: |
+          V=$(grep -o 'versionName="[^"]*"' app/AndroidManifest.xml | cut -d'"' -f2)
+          VC=$(grep -o 'versionCode="[^"]*"' app/AndroidManifest.xml | cut -d'"' -f2)
+          B=$(stat -c%s app/out/tsubu.apk)
+          KB=$(( (B + 999) / 1000 ))
+          sed -i -E "s/<!--kb-->[^<]*<!--\/kb-->/<!--kb-->$KB KB<!--\/kb-->/g; s/<!--v-->[^<]*<!--\/v-->/<!--v-->v$V<!--\/v-->/g" README.md README.ja.md
+          grep -q "| $V (vc$VC) |" sizes.md || echo "| $(TZ=Asia/Tokyo date +%F) | $V (vc$VC) | $B | CI: $(git log -1 --format=%s | tr '|' '/') |" >> sizes.md
+          git add README.md README.ja.md sizes.md site/index.html
+          if git diff --cached --quiet; then echo "nothing to write back"; exit 0; fi
+          git -c user.name=github-actions -c user.email=41898282+github-actions[bot]@users.noreply.github.com commit -q -m "docs: v$V is $B bytes ($KB KB) [skip ci]"
+          for i in 1 2 3; do git pull -q --rebase origin main && git push -q origin HEAD:main && exit 0; sleep 5; done
+          echo "::warning::could not push the size update"
+
       - name: Clean up key
         if: always()
         run: rm -rf "$RUNNER_TEMP/k"
