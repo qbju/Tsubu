@@ -11,7 +11,7 @@ jobs:
   mirror:
     runs-on: ubuntu-24.04
     steps:
-      - name: Push every branch and tag to git.sr.ht/~h6e/Tsubu
+      - name: Push every branch and tag to git.sr.ht/~qbju/Tsubu
         env:
           KEY: ${{ secrets.SRHT_SSH_KEY }}
         run: |
@@ -21,5 +21,5 @@ jobs:
           echo 'git.sr.ht ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIMZvRd4EtM7R+IHVMWmDkVU3VLQTSwQDSAvW0t2Tkj60' > ~/.ssh/known_hosts
           git clone -q --bare "https://github.com/${{ github.repository }}.git" r.git
           cd r.git
-          git push --prune git@git.sr.ht:~h6e/Tsubu 'refs/heads/*:refs/heads/*' 'refs/tags/*:refs/tags/*'
+          git push --prune git@git.sr.ht:~qbju/Tsubu 'refs/heads/*:refs/heads/*' 'refs/tags/*:refs/tags/*'
           rm -f ~/.ssh/id_ed25519
