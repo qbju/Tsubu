@@ -20,3 +20,4 @@
 | 2026-12-28 | 0.16 (vc16) | 33883 | own v2 signer tools/S.java (no 4 KB verity padding) + zopfli repack tools/z.py; no code change. tsubu-mini re-signed: 16,677 → 11,277 |
 | 2026-12-28 | 0.17 (vc17) | ~34,5xx | M.java split into B/N/R/U/M + T/L/K; home page as assets/home.gmi + home.gmi.style (+~630 B for the two asset entries) |
 | 2026-12-28 | 0.18 (vc18) | 34,806 | wire moved to core/ (t.c.Net, t.c.Util) shared with desktop; desktop tsubu.jar 23,610 B |
+| 2026-12-30 | 0.35 (vc35) | 47865 | CI: CI: write-back from a clean worktree of main |
