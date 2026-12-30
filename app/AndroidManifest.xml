@@ -1,12 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="io.github.qbju.tsubu" android:versionCode="33" android:versionName="0.33">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="io.github.qbju.tsubu" android:versionCode="34" android:versionName="0.34">
 <uses-sdk android:minSdkVersion="24" android:targetSdkVersion="35"/>
 <uses-permission android:name="android.permission.INTERNET"/>
 <application android:label="tsubu" android:icon="@drawable/ic" android:allowBackup="false">
 <activity android:name="t.s.M" android:exported="true" android:launchMode="singleTask" android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|uiMode" android:windowSoftInputMode="adjustResize|stateAlwaysHidden">
 <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
 <intent-filter><action android:name="android.intent.action.VIEW"/><category android:name="android.intent.category.DEFAULT"/><category android:name="android.intent.category.BROWSABLE"/>
-<data android:scheme="gemini"/><data android:scheme="gopher"/><data android:scheme="spartan"/><data android:scheme="nex"/><data android:scheme="finger"/><data android:scheme="guppy"/><data android:scheme="misfin"/><data android:scheme="titan"/><data android:scheme="irc"/><data android:scheme="ircs"/><data android:scheme="dict"/><data android:scheme="nntp"/><data android:scheme="news"/><data android:scheme="nntps"/></intent-filter>
+<data android:scheme="gemini"/><data android:scheme="gopher"/><data android:scheme="spartan"/><data android:scheme="nex"/><data android:scheme="finger"/><data android:scheme="guppy"/><data android:scheme="misfin"/><data android:scheme="titan"/><data android:scheme="text"/><data android:scheme="irc"/><data android:scheme="ircs"/><data android:scheme="dict"/><data android:scheme="nntp"/><data android:scheme="news"/><data android:scheme="nntps"/></intent-filter>
 </activity>
 </application>
 </manifest>

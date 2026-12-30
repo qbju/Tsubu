@@ -10,7 +10,7 @@ import static t.c.Util.*;
 
 /**
  * The smolnet wire: Gemini (+Titan, TOFU, client certs, Gemstyle), Gopher(+), Spartan,
- * Nex, Finger, Guppy, Misfin. Pure Java, no UI.
+ * Nex, Finger, Guppy, Misfin, Text. Pure Java, no UI.
  * D is whatever a page becomes on screen; the host turns text into D and handles prompts.
  * fin[]: 0 final url, 1 title, 2 page background (Gemstyle), 3 line spacing, 4 meta when Gemstyle is still to fetch.
  */
@@ -197,7 +197,7 @@ public abstract class Net<D> implements X509TrustManager {
         if (redirs >= 3) return text("Too many redirects");
         String base = from.startsWith("titan:") ? "gemini:" + from.substring(6).replaceFirst(";.*", "") : from;
         String nu = res(base, meta);
-        if (!nu.matches("(?i)(gemini|gopher|spartan|nex|finger|guppy|scroll)://.*")) {
+        if (!nu.matches("(?i)(gemini|gopher|spartan|nex|finger|guppy|scroll|text)://.*")) {
             boolean web = nu.matches("(?i)(https?://|mailto:).*");
             return gem("# Redirect not followed\n\n" + (web ? "=> " + nu + "\n" : nu + "\n"), from, false, null, null);
         }
@@ -231,7 +231,7 @@ public abstract class Net<D> implements X509TrustManager {
         }
         if (sch.equals("misfin")) return misfin(u);
         if (sch.equals("guppy")) return guppy(u, redirs, fin);
-        int port = sch.equals("gemini") || sch.equals("titan") ? 1965 : sch.equals("scroll") ? 5699 : sch.equals("gopher") ? 70 : sch.equals("spartan") ? 300 : sch.equals("nex") ? 1900 : sch.equals("finger") ? 79 : sch.equals("dict") ? 2628 : sch.equals("nntp") || sch.equals("news") ? 119 : sch.equals("nntps") || sch.equals("snews") ? 563 : -1;
+        int port = sch.equals("gemini") || sch.equals("titan") ? 1965 : sch.equals("scroll") ? 5699 : sch.equals("gopher") ? 70 : sch.equals("spartan") ? 300 : sch.equals("nex") ? 1900 : sch.equals("finger") ? 79 : sch.equals("text") ? 1961 : sch.equals("dict") ? 2628 : sch.equals("nntp") || sch.equals("news") ? 119 : sch.equals("nntps") || sch.equals("snews") ? 563 : -1;
         if (port < 0) { external(u); return null; }
         int c = hp.lastIndexOf(':');
         if (c > hp.lastIndexOf(']')) { port = Integer.parseInt(hp.substring(c + 1)); host = hp.substring(0, c); }
@@ -249,6 +249,7 @@ public abstract class Net<D> implements X509TrustManager {
                 if (g == null) { so.close(); ask(sch.equals("dict") ? "Word to look up" : "Find a group", u.replaceFirst("\\?.*", ""), false, false); return null; }
                 return gem(g, u, false, fin, null);
             }
+            if (sch.equals("text")) return textProtocol(so, host, port, u, "text://" + hp + (path.startsWith("/") ? path : "/" + path), redirs, fin);
             OutputStream o = so.getOutputStream();
             InputStream in = so.getInputStream();
             if (sch.equals("gopher")) {
@@ -371,13 +372,39 @@ public abstract class Net<D> implements X509TrustManager {
         return pst(s);
     }
 
+    /** the warning page for a changed certificate; any other handshake error is rethrown */
+    D changed(Exception e, String u) throws Exception {
+        String[] p = String.valueOf(e.getMessage()).split("\n");
+        if (p.length < 4 || !p[0].equals("PIN")) throw e;
+        return gem("# Certificate changed\n\n" + p[1] + " now presents a different certificate than the one first seen.\n\nOld: " + p[2] + "\nNew: " + p[3] + "\n\n=> about:forget?" + TOKEN + "&" + p[1] + " Forget the old one (then reload)\n", u, false, null, null);
+    }
+
+    // ---- Text Protocol (textprotocol.org): plain TCP on 1961; port 1965 means TLS ----
+    D textProtocol(Socket so, String host, int port, String u, String req, int redirs, String[] fin) throws Exception {
+        boolean tls = port == 1965;
+        if (tls) try { so = ssl(so, host, port); } catch (Exception e) { return changed(e, u); }
+        try {
+            put(so.getOutputStream(), java.text.Normalizer.normalize(req, java.text.Normalizer.Form.NFC).replace(" ", "%20"));
+            InputStream in = so.getInputStream();
+            String hd = line(in);
+            String meta = hd.length() > 3 ? hd.substring(3).trim() : "";
+            if (hd.startsWith("30")) {
+                String nu = res(u, meta);
+                // never drop from TLS to plain TCP on our own: show the link instead
+                if (tls && nu.startsWith("text:") && port(nu, 1961) != 1965) return gem("# Redirect not followed\n\nIt leaves TLS.\n\n=> " + nu + "\n", u, false, null, null);
+                return redirect(u, meta, redirs, fin);
+            }
+            if (!hd.startsWith("20")) return text("Text " + hd);
+            byte[] b = readAll(in);
+            // only "=>" lines mean anything, the same as a nex directory
+            if (meta.length() == 0 || low(meta).startsWith("text/plain")) return nexdir(new String(b, "UTF-8"), u);
+            return body(b, meta, u, false, fin, null);
+        } finally { so.close(); }
+    }
+
     D gemini(Socket raw, String host, int port, String u, int redirs, String[] fin, byte[] up) throws Exception {
         SSLSocket so;
-        try { so = ssl(raw, host, port); } catch (Exception e) {
-            String[] p = String.valueOf(e.getMessage()).split("\n");
-            if (p.length < 4 || !p[0].equals("PIN")) throw e;
-            return gem("# Certificate changed\n\n" + p[1] + " now presents a different certificate than the one first seen.\n\nOld: " + p[2] + "\nNew: " + p[3] + "\n\n=> about:forget?" + TOKEN + "&" + p[1] + " Forget the old one (then reload)\n", u, false, null, null);
-        }
+        try { so = ssl(raw, host, port); } catch (Exception e) { return changed(e, u); }
         OutputStream o = so.getOutputStream();
         boolean sc = u.startsWith("scroll:");
         put(o, sc ? u + " ja,en\t" : u);

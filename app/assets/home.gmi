@@ -17,6 +17,7 @@
 => gopher://gopher.floodgap.com/ gopher . floodgap
 => spartan://mozz.us/ spartan . mozz.us
 => nex://nightfall.city/ nex . nightfall.city
+=> text://textprotocol.org/ text . textprotocol.org
 => finger://tilde.team/ finger . tilde.team
 => guppy://guppy.000090000.xyz/ guppy . the guppy home
 => ircs://irc.libera.chat/libera irc . libera.chat

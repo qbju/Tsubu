@@ -28,6 +28,7 @@ The home page has a link for each protocol. A few good first stops:
 | `gemini://` | the main smolnet protocol |
 | `gopher://` | menus and text from the 90s, still alive |
 | `spartan://`, `nex://`, `scroll://`, `guppy://` | smaller Gemini-like protocols |
+| `text://` | Text Protocol; port 1965 (`text://host:1965/`) uses TLS |
 | `finger://host/user` | someone's plan |
 | `irc://[nick@]host/channel`, `ircs://…` | opens a chat tab |
 | `dict://dict.org/word` | look up a word |
