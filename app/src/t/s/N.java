@@ -61,6 +61,7 @@ abstract class N extends B {
         protected CharSequence gem(String s, String base, boolean spartan, String[] fin, java.util.HashMap<String, String> gs) { return N.this.gem(s, base, spartan, fin, gs); }
         protected CharSequence body(byte[] b, String mime, String u, boolean spartan, String[] fin, java.util.HashMap<String, String> gs) throws Exception { return N.this.body(b, mime, u, spartan, fin, gs); }
         protected CharSequence mono(String s) { return N.this.mono(s); }
+        protected boolean part(byte[] b, String m, String u, boolean s) { return N.this.part(b, m, u, s); }
         protected CharSequence gophermenu(String s) { return N.this.gophermenu(s); }
         protected CharSequence nexdir(String s, String base) { return N.this.nexdir(s, base); }
         protected CharSequence about(String u, String[] fin) { return N.this.about(u, fin); }

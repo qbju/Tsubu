@@ -498,6 +498,29 @@ public class M extends U implements TextView.OnEditorActionListener, View.OnAppl
         t.irc.start();
     }
 
+    /** a stream still coming in: show what is here, stick to the bottom; stop once the tab is left or reloaded */
+    boolean part(byte[] b, final String m, final String u, boolean s) {
+        Object[] v = LV.get();
+        if (v == null) return true;
+        final T t = (T) v[0];
+        final int g = (Integer) v[1];
+        if (g != t.gen || t != cur) return false;
+        if (b == null) return true;
+        final CharSequence r;
+        try { r = body(b, m, u, s, new String[5], null); } catch (Exception e) { return true; }
+        runOnUiThread(new Runnable() { public void run() {
+            if (g != t.gen) return;
+            boolean end = t.busy || sv.getScrollY() + sv.getHeight() + 80 * dp >= tv.getHeight();
+            t.busy = false;
+            t.url = u;
+            t.body = r;
+            t.lim = r.length();
+            t.y = sv.getScrollY();
+            if (t == cur) { show(t); pb.setVisibility(View.VISIBLE); if (end) sv.post(toEnd); }
+        } });
+        return true;
+    }
+
     void load(final T t, final String u, final int redirs) {
         keep(t);
         if (t.irc != null) { t.irc.quit(null); t.irc = null; if (t == cur) in.setVisibility(View.GONE); }
@@ -512,6 +535,7 @@ public class M extends U implements TextView.OnEditorActionListener, View.OnAppl
                 CharSequence r;
                 final String[] fin = {u, null, null, null, null};
                 TL.set(null);
+                LV.set(new Object[]{t, g});
                 try { r = fetch(u, redirs, fin); } catch (Throwable x) { r = "Error: " + x; }
                 final Object[] rw = TL.get();
                 final CharSequence rr = r;

@@ -37,7 +37,7 @@ public class Main extends Net<String> {
     Tab t;
     String cur;
     final JPanel strip = new JPanel();
-    final ThreadLocal<Object[]> TL = new ThreadLocal<>();
+    final ThreadLocal<Object[]> TL = new ThreadLocal<>(), LV = new ThreadLocal<>();
 
     public static void main(String[] a) {
         System.setProperty("awt.useSystemAAFontSettings", "lcd");
@@ -478,6 +478,30 @@ public class Main extends Net<String> {
         load(t, u, true);
     }
 
+    /** a stream still coming in (chat): show it as it grows, stick to the bottom; stop once the tab is left or reloaded */
+    @Override protected boolean part(byte[] b, String m, String u, boolean s) {
+        Object[] v = LV.get();
+        if (v == null) return true;
+        final Tab x = (Tab) v[0];
+        final int g = (Integer) v[1];
+        if (g != x.gen || x != t) return false;
+        if (b == null) return true;
+        final String h;
+        try { h = body(b, m, u, s, new String[5], null); } catch (Exception e) { return true; }
+        ui(() -> {
+            if (g != x.gen || x != t) return;
+            boolean end = x.busy || sc.getVerticalScrollBar().getValue() + sc.getViewport().getHeight() + 80 >= view.getHeight();
+            x.busy = false;
+            x.url = u;
+            x.html = h;
+            bar.setText(u);
+            view.setText(h);
+            lb.busy(true);
+            if (end) ui(() -> sc.getViewport().setViewPosition(new Point(0, Math.max(0, view.getHeight() - sc.getViewport().getHeight()))));
+        });
+        return true;
+    }
+
     void load(Tab x, String u) { load(x, u, false); }
 
     void load(final Tab x, final String u, final boolean push) {
@@ -493,6 +517,7 @@ public class Main extends Net<String> {
             String[] fin = {u, null, null, null, null};
             String r;
             TL.remove();
+            LV.set(new Object[]{x, g});
             try { r = fetch(u, 0, fin); }
             catch (Throwable e) {
                 String m = String.valueOf(e.getMessage());

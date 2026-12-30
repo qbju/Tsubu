@@ -68,6 +68,7 @@ abstract class B extends Activity {
     abstract void newId(final String host, final String u, final String meta);
     abstract void newTab(String u);
     abstract CharSequence nexdir(String s, String base);
+    abstract boolean part(byte[] b, String mime, String u, boolean sp);
     abstract GradientDrawable rnd(int c, int r);
     abstract void show(T t);
     abstract void titan(final String u);
@@ -83,7 +84,7 @@ abstract class B extends Activity {
 
     byte[] pend;
     String mmsg;
-    static final ThreadLocal<Object[]> TL = new ThreadLocal<>();
+    static final ThreadLocal<Object[]> TL = new ThreadLocal<>(), LV = new ThreadLocal<>();
     String fq = "";
     int fi = -1;
     final BackgroundColorSpan hl = new BackgroundColorSpan(0x66ffaa00);

@@ -55,6 +55,43 @@ public abstract class Net<D> implements X509TrustManager {
     /** true: fetch a page's Gemstyle before returning it (desktop); false: the host restyles later (fin[4]) */
     protected boolean styleNow() { return false; }
 
+    /** a text body that is still coming: b = the whole lines so far (null = only asking); false = stop reading */
+    protected boolean part(byte[] b, String mime, String u, boolean sp) { return true; }
+
+    /** read to EOF; text/* goes live after 0.4 s of silence or every few hundred ms, so endless streams (chat) show as they come */
+    byte[] rd(Socket so, InputStream in, String mime, String u, boolean sp) throws Exception {
+        if (mime == null || !low(mime).startsWith("text/")) return readAll(in);
+        java.io.ByteArrayOutputStream o = new java.io.ByteArrayOutputStream();
+        byte[] b = new byte[8192];
+        int rt = so.getSoTimeout(), n, shown = 0;
+        long lp = System.currentTimeMillis(), idle = 0;
+        boolean live = false;
+        so.setSoTimeout(400);
+        for (;;) {
+            try { n = in.read(b); idle = 0; } catch (java.net.SocketTimeoutException e) { n = 0; idle += 400; if (!live && o.size() == 0 && idle >= rt) throw e; }
+            if (n < 0) break;
+            o.write(b, 0, n);
+            if (o.size() > 8 << 20) {
+                if (!live) throw new IOException("Larger than 8 MB");
+                byte[] a = o.toByteArray();
+                int k = a.length - (4 << 20);
+                while (k < a.length && a[k - 1] != '\n') k++;
+                o.reset();
+                o.write(a, k, a.length - k);
+                shown = 0;
+            }
+            long now = System.currentTimeMillis();
+            if (o.size() > shown && (n == 0 || now - lp > 300 + o.size() / 1000)) {
+                byte[] a = o.toByteArray();
+                int e = a.length;
+                while (e > 0 && a[e - 1] != '\n') e--;
+                if (e > shown) { if (!part(java.util.Arrays.copyOf(a, e), mime, u, sp)) break; shown = e; live = true; }
+                lp = now;
+            } else if (live && n == 0 && !part(null, mime, u, sp)) break;
+        }
+        return o.toByteArray();
+    }
+
     // ---- TOFU: accept here, pin checked after the handshake ----
     public void checkClientTrusted(X509Certificate[] c, String a) { }
     public void checkServerTrusted(X509Certificate[] c, String a) { }
@@ -275,7 +312,7 @@ public abstract class Net<D> implements X509TrustManager {
                     } else { o.write((sel + "\t+\t1\r\n+-1\r\n" + gask + ".\r\n").getBytes("UTF-8")); gask = null; plus = "+"; sel = null; }
                 }
                 if (sel != null) put(o, sel + (srch.length() > 0 ? "\t" + srch : "") + (plus.length() > 0 ? "\t" + plus : ""));
-                byte[] b = readAll(in);
+                byte[] b = rd(so, in, t == '0' && plus.length() == 0 ? "text/plain" : null, u, false);
                 if (plus.length() > 0) {
                     int e = 0;
                     while (e + 1 < b.length && !(b[e] == '\r' && b[e + 1] == '\n')) e++;
@@ -301,14 +338,14 @@ public abstract class Net<D> implements X509TrustManager {
                 String meta = hd.length() > 2 ? hd.substring(2) : "";
                 if (st == '3') { so.close(); return redirect(u, meta, redirs, fin); }
                 if (st != '2') return text("Spartan " + hd);
-                byte[] sb = readAll(in);
+                byte[] sb = rd(so, in, meta, u, true);
                 if (sb.length == 0 && q < 0) { ask("Empty page. Send input?", u, false, true); return null; }
                 return body(sb, meta, u, true, fin, null);
             }
             if (sch.equals("nex")) {
                 String p = path.startsWith("/") ? path.substring(1) : path;
                 put(o, p);
-                String body = new String(readAll(in), "UTF-8");
+                String body = new String(rd(so, in, p.length() == 0 || p.endsWith("/") ? null : p.endsWith(".gmi") ? "text/gemini" : "text/plain", u, false), "UTF-8");
                 if (p.length() == 0 || p.endsWith("/")) return nexdir(body, u);
                 return p.endsWith(".gmi") ? gem(body, u, false, fin, null) : mono(body);
             }
@@ -316,7 +353,7 @@ public abstract class Net<D> implements X509TrustManager {
             String user = dec(path.startsWith("/") ? path.substring(1) : path);
             if (user.indexOf('\r') >= 0 || user.indexOf('\n') >= 0) return text("Blocked: line break in address");
             put(o, user);
-            return mono(new String(readAll(in), "UTF-8"));
+            return mono(new String(rd(so, in, "text/plain", u, false), "UTF-8"));
         } finally {
             try { so.close(); } catch (Exception e) { }
         }
@@ -397,7 +434,7 @@ public abstract class Net<D> implements X509TrustManager {
                 return redirect(u, meta, redirs, fin);
             }
             if (!hd.startsWith("20")) return text("Text " + hd);
-            byte[] b = readAll(in);
+            byte[] b = rd(so, in, low(meta).startsWith("text/gemini") ? meta : null, u, false);
             // only "=>" lines mean anything, the same as a nex directory
             if (meta.length() == 0 || low(meta).startsWith("text/plain")) return nexdir(new String(b, "UTF-8"), u);
             return body(b, meta, u, false, fin, null);
@@ -424,7 +461,7 @@ public abstract class Net<D> implements X509TrustManager {
         if (st != '2') return text("Gemini " + hd);
         if (sc) { line(in); line(in); line(in); if (meta.startsWith("text/scroll")) meta = "text/gemini"; }
         if (kp) { String m = ""; for (String w : meta.split(" ")) if (w.indexOf('/') > 0) m = w; meta = m; }
-        byte[] b = readAll(in);
+        byte[] b = rd(so, in, meta.length() == 0 ? "text/gemini" : meta, u, sc);
         so.close();
         boolean[] net = {styleNow(), false};
         HashMap<String, String> gs = meta.toLowerCase().startsWith("text/gemini") || meta.length() == 0 ? gemstyle(u, meta, net, b) : null;
