@@ -22,3 +22,4 @@
 | 2026-12-28 | 0.18 (vc18) | 34,806 | wire moved to core/ (t.c.Net, t.c.Util) shared with desktop; desktop tsubu.jar 23,610 B |
 | 2026-12-30 | 0.35 (vc35) | 47865 | text:// (v0.34) + home page compiled into H.java (no assets) |
 | 2026-12-30 | 0.36 (vc36) | 48144 | v0.36: Kepler (kepler:// plain on 2009, keplers:// TLS + TOFU on 10009; request 'URL 0 ja,en', 2x header 'length updated expires mime'); no keplers->kepler redirect; Lars the Bear on the home page |
+| 2026-12-30 | 0.37 (vc37) | 49062 | v0.37: streaming text bodies (gemini/spartan/kepler/scroll/text/nex/finger/gopher 0): after 0.4 s of silence the page shows the lines so far and keeps growing, sticks to the bottom, no read timeout while live, socket closes on leaving the tab/reload; live streams keep the last 4 MB past 8 MB. Opens gemini://chat.mozz.us/stream |
