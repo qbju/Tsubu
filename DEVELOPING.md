@@ -41,5 +41,5 @@ Secrets: `KEYSTORE_B64`, `KEYSTORE_PASS`, `SURGE_LOGIN`, `SURGE_TOKEN`. Without 
 
 ## Size rules
 
-No AndroidX, no layout XML, few classes, one listener class for dialogs, shared core code, R8, zopfli, v2 signing only. New features need size cuts first to stay under 50 KB.
+No AndroidX, no layout XML, few classes, one listener class for dialogs, shared core code, R8, zopfli, v2 signing only. New features need size cuts first to stay under 50 KB (counted in KiB: 51,200 bytes; sizes shown are KiB rounded up).
 

@@ -69,8 +69,8 @@ jobs:
           cp mini/out/tsubu-mini.apk site/tsubu-mini.apk
           cp desktop/out/tsubu.jar site/tsubu-desktop.jar
           cp fat/out/fat-tsubu.apk site/fat-tsubu.apk
-          KB=$(( ($(stat -c%s app/out/tsubu.apk) + 999) / 1000 ))
-          MKB=$(( ($(stat -c%s mini/out/tsubu-mini.apk) + 999) / 1000 ))
+          KB=$(( ($(stat -c%s app/out/tsubu.apk) + 1023) / 1024 ))
+          MKB=$(( ($(stat -c%s mini/out/tsubu-mini.apk) + 1023) / 1024 ))
           OLD=$(grep -oE '・[0-9]+ KB\)' site/index.html | head -1 | grep -oE '[0-9]+')
           sed -i -E "s/tsubu-[0-9]+\.[0-9]+\.apk/tsubu-$V.apk/g; s/v[0-9]+\.[0-9]+(・|（| · )/v$V\1/g; s/([^0-9])$OLD KB/\1$KB KB/g; s/[0-9]+ KB(<\/span>。通常版)/$MKB KB\1/" site/index.html
           (cd site && sha256sum *.apk *.jar)
@@ -119,8 +119,8 @@ jobs:
           V=$(grep -o 'versionName="[^"]*"' app/AndroidManifest.xml | cut -d'"' -f2)
           VC=$(grep -o 'versionCode="[^"]*"' app/AndroidManifest.xml | cut -d'"' -f2)
           B=$(stat -c%s app/out/tsubu.apk)
-          KB=$(( (B + 999) / 1000 ))
-          MKB=$(( ($(stat -c%s mini/out/tsubu-mini.apk) + 999) / 1000 ))
+          KB=$(( (B + 1023) / 1024 ))
+          MKB=$(( ($(stat -c%s mini/out/tsubu-mini.apk) + 1023) / 1024 ))
           MSG=$(git log -1 --format=%s | tr '|' '/')
           # a clean checkout of main, so build outputs and the mini/fat dirs stay out of the commit
           git fetch -q origin main
