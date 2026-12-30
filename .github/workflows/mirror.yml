@@ -1,0 +1,25 @@
+name: mirror to sr.ht
+
+on:
+  push:
+    branches: ['**']
+    tags: ['**']
+  delete:
+  workflow_dispatch:
+
+jobs:
+  mirror:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Push every branch and tag to git.sr.ht/~h6e/Tsubu
+        env:
+          KEY: ${{ secrets.SRHT_SSH_KEY }}
+        run: |
+          if [ -z "$KEY" ]; then echo "::warning::SRHT_SSH_KEY not set, skipping mirror"; exit 0; fi
+          mkdir -p ~/.ssh && chmod 700 ~/.ssh
+          printf '%s\n' "$KEY" > ~/.ssh/id_ed25519 && chmod 600 ~/.ssh/id_ed25519
+          echo 'git.sr.ht ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIMZvRd4EtM7R+IHVMWmDkVU3VLQTSwQDSAvW0t2Tkj60' > ~/.ssh/known_hosts
+          git clone -q --bare "https://github.com/${{ github.repository }}.git" r.git
+          cd r.git
+          git push --prune git@git.sr.ht:~h6e/Tsubu 'refs/heads/*:refs/heads/*' 'refs/tags/*:refs/tags/*'
+          rm -f ~/.ssh/id_ed25519
