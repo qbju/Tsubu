@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="io.github.qbju.tsubu.test" android:versionCode="1" android:versionName="1">
+<uses-sdk android:minSdkVersion="24" android:targetSdkVersion="35"/>
+<application android:hasCode="true"/>
+<instrumentation android:name="t.s.UiTest" android:targetPackage="io.github.qbju.tsubu"/>
+</manifest>

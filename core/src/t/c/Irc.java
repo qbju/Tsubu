@@ -103,7 +103,7 @@ public abstract class Irc extends Thread {
             String to = a.length > 1 ? a[1] : "";
             boolean pm = !to.startsWith("#") && !to.startsWith("&");
             if (pre != null && pre.indexOf('!') < 0 && cmd.equals("NOTICE")) { line(null, tr, 1); return; }
-            if (tr.startsWith("\u0001ACTION ")) { line(from, strip(tr.substring(8)), 3); return; }
+            if (tr.startsWith("\u0001ACTION ")) { line(from, strip(tr.substring(8).replace("\u0001", "")), 3); return; }
             if (tr.startsWith("\u0001")) { if (tr.startsWith("\u0001VERSION") && pm) send("NOTICE " + from + " :\u0001VERSION tsubu\u0001"); return; }
             String m = strip(tr);
             line(pm ? from + " → you" : cmd.equals("NOTICE") ? "-" + from + "-" : from, m, m.toLowerCase().contains(nick.toLowerCase()) || pm ? 4 : 0);

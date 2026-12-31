@@ -33,6 +33,20 @@ KS=path/to/tsubu.jks KSP=path/to/tsubu.pass ./app/build.sh    # app/out/tsubu.ap
 
 Bump `versionCode` / `versionName` in `app/AndroidManifest.xml` for each release.
 
+## Tests
+
+```
+sudo apt install junit5 xvfb        # the JUnit console jar; or set JUNIT=/path/to/jar
+xvfb-run -a ./test/run.sh           # core + desktop (core alone needs no display: ./test/run.sh core)
+./test/android/run.sh               # bookmarks and colours on an emulator (erases tsubu's data there)
+```
+
+- `test/core/` every protocol, live streaming, TOFU and client certificates, IRC, against servers on 127.0.0.1 (ports are random, except 1965 for the TLS case of `text://`)
+- `test/desktop/` bookmarks and colours of the Swing window
+- `test/android/` the same on Android, with a bare `Instrumentation` (no AndroidX)
+
+`.github/workflows/test.yml` runs all of them on every push to `main` and on pull requests.
+
 ## CI
 
 `.github/workflows/build.yml` runs on every push to `main`: builds the APK, tsubu-mini and fat-tsubu (from their branches) and the desktop jar, publishes `site/` to tsubu.surge.sh, and creates or refreshes the GitHub release `v<versionName>` with SHA256SUMS. Pushing `lite` builds the lite zips and adds them to the same release.
