@@ -1,0 +1,229 @@
+package t.c;
+
+import java.io.*;
+import java.net.*;
+import java.util.*;
+import java.util.regex.*;
+
+/**
+ * Template-based HTTP translator (tsubu+ and desktop).
+ * Supports GET (empty body) and POST (non-empty body), custom headers,
+ * {{text}} / {{text_json}} / {{text_raw}} / {{lang}} placeholders, and regex response parsing.
+ */
+public final class Tr {
+    private Tr() { }
+
+    public static final class Cfg {
+        public String url, headers, body, regex, lang;
+        public boolean jsonUnescape;
+
+        public Cfg(String url, String headers, String body, String regex, String lang, boolean jsonUnescape) {
+            this.url = url == null ? "" : url;
+            this.headers = headers == null ? "" : headers;
+            this.body = body == null ? "" : body;
+            this.regex = regex == null ? "" : regex;
+            this.lang = lang == null || lang.isEmpty() ? "ja" : lang;
+            this.jsonUnescape = jsonUnescape;
+        }
+    }
+
+    /** Built-in starter presets: "google", "deepl", "libre". */
+    public static Cfg preset(String name, String lang) {
+        String l = lang == null || lang.isEmpty() ? "ja" : lang;
+        if ("deepl".equalsIgnoreCase(name))
+            return new Cfg(
+                "https://api-free.deepl.com/v2/translate",
+                "Authorization: DeepL-Auth-Key \nContent-Type: application/json",
+                "{\"text\":[\"{{text_json}}\"],\"target_lang\":\"{{lang}}\"}",
+                "\"text\"\\s*:\\s*\"((?:\\\\.|[^\"\\\\])*)\"",
+                l.toUpperCase(Locale.ROOT),
+                true);
+        if ("libre".equalsIgnoreCase(name))
+            return new Cfg(
+                "http://127.0.0.1:5000/translate",
+                "Content-Type: application/json",
+                "{\"q\":\"{{text_json}}\",\"source\":\"auto\",\"target\":\"{{lang}}\"}",
+                "\"translatedText\"\\s*:\\s*\"((?:\\\\.|[^\"\\\\])*)\"",
+                l,
+                true);
+        return new Cfg(
+            "https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl={{lang}}&dt=t&q={{text}}",
+            "",
+            "",
+            "\\[\"((?:\\\\.|[^\"\\\\])*)\"",
+            l,
+            true);
+    }
+
+    public static String jsonEsc(String s) {
+        StringBuilder o = new StringBuilder(s.length() + 16);
+        for (int i = 0; i < s.length(); i++) {
+            char c = s.charAt(i);
+            switch (c) {
+                case '\\': o.append("\\\\"); break;
+                case '"':  o.append("\\\""); break;
+                case '\n': o.append("\\n");  break;
+                case '\r': o.append("\\r");  break;
+                case '\t': o.append("\\t");  break;
+                case '\b': o.append("\\b");  break;
+                case '\f': o.append("\\f");  break;
+                default:
+                    if (c < 0x20) o.append(String.format("\\u%04x", (int) c));
+                    else o.append(c);
+            }
+        }
+        return o.toString();
+    }
+
+    public static String jsonUnesc(String s) {
+        StringBuilder o = new StringBuilder(s.length());
+        for (int i = 0; i < s.length(); i++) {
+            char c = s.charAt(i);
+            if (c != '\\' || i + 1 >= s.length()) { o.append(c); continue; }
+            char n = s.charAt(++i);
+            switch (n) {
+                case '"':  o.append('"');  break;
+                case '\\': o.append('\\'); break;
+                case '/':  o.append('/');  break;
+                case 'b':  o.append('\b'); break;
+                case 'f':  o.append('\f'); break;
+                case 'n':  o.append('\n'); break;
+                case 'r':  o.append('\r'); break;
+                case 't':  o.append('\t'); break;
+                case 'u':
+                    if (i + 4 < s.length()) {
+                        try {
+                            o.append((char) Integer.parseInt(s.substring(i + 1, i + 5), 16));
+                            i += 4;
+                            break;
+                        } catch (NumberFormatException ignored) { }
+                    }
+                    o.append("\\u");
+                    break;
+                default:
+                    o.append('\\').append(n);
+            }
+        }
+        return o.toString();
+    }
+
+    public static String apply(String tpl, String text, String lang, boolean inUrl) {
+        String t = text == null ? "" : text;
+        String l = lang == null ? "" : lang;
+        return tpl
+            .replace("{{text_json}}", jsonEsc(t))
+            .replace("{{text_raw}}", t)
+            .replace("{{text}}", inUrl ? Util.enc(t) : t)
+            .replace("{{lang}}", inUrl ? Util.enc(l) : l);
+    }
+
+    public static String extract(String raw, String regex, boolean jsonUnesc) throws Exception {
+        if (regex == null || regex.isEmpty()) return jsonUnesc ? jsonUnesc(raw) : raw;
+        Matcher m = Pattern.compile(regex).matcher(raw);
+        StringBuilder o = new StringBuilder();
+        int count = 0;
+        while (m.find()) {
+            String part = m.groupCount() >= 1 ? m.group(1) : m.group(0);
+            if (part != null) {
+                o.append(jsonUnesc ? jsonUnesc(part) : part);
+                count++;
+            }
+        }
+        if (count == 0) throw new IOException("No regex match in response");
+        return o.toString();
+    }
+
+    public static String translate(String text, Cfg cfg) throws Exception {
+        if (text == null || text.isEmpty()) return "";
+        if (cfg.url.isEmpty()) throw new IOException("Translation URL is empty");
+        String urlStr = apply(cfg.url, text, cfg.lang, true);
+        HttpURLConnection con = (HttpURLConnection) new URL(urlStr).openConnection();
+        con.setConnectTimeout(10000);
+        con.setReadTimeout(20000);
+        boolean post = !cfg.body.isEmpty();
+        con.setRequestMethod(post ? "POST" : "GET");
+        if (!cfg.headers.isEmpty()) {
+            for (String line : cfg.headers.split("\n")) {
+                String h = line.replace("\r", "").trim();
+                int c = h.indexOf(':');
+                if (c > 0) con.setRequestProperty(h.substring(0, c).trim(), h.substring(c + 1).trim());
+            }
+        }
+        if (post) {
+            con.setDoOutput(true);
+            byte[] payload = apply(cfg.body, text, cfg.lang, false).getBytes("UTF-8");
+            try (OutputStream os = con.getOutputStream()) { os.write(payload); }
+        }
+        int code = con.getResponseCode();
+        InputStream in = code >= 200 && code < 300 ? con.getInputStream() : con.getErrorStream();
+        String resp = in == null ? "" : new String(Util.readAll(in), "UTF-8");
+        con.disconnect();
+        if (code < 200 || code >= 300) {
+            String snippet = resp.length() > 160 ? resp.substring(0, 160) : resp;
+            throw new IOException("HTTP " + code + (snippet.isEmpty() ? "" : ": " + snippet));
+        }
+        return extract(resp, cfg.regex, cfg.jsonUnescape);
+    }
+
+    /** Translate gemtext while leaving ``` code blocks and => link targets untouched. */
+    public static String translateGem(String gmi, Cfg cfg) throws Exception {
+        String[] lines = gmi.split("\n", -1);
+        String[] prefixes = new String[lines.length];
+        String[] texts = new String[lines.length];
+        ArrayList<Integer> idx = new ArrayList<>();
+        boolean code = false;
+        for (int i = 0; i < lines.length; i++) {
+            String l = lines[i];
+            if (l.startsWith("```")) { code = !code; prefixes[i] = l; continue; }
+            if (code || l.trim().isEmpty()) { prefixes[i] = l; continue; }
+            if (l.startsWith("=>")) {
+                String r = l.substring(2).trim();
+                int sp = -1;
+                for (int k = 0; k < r.length(); k++) if (Character.isWhitespace(r.charAt(k))) { sp = k; break; }
+                if (sp < 0) { prefixes[i] = l; continue; }
+                prefixes[i] = "=> " + r.substring(0, sp) + " ";
+                texts[i] = r.substring(sp).trim();
+            } else if (l.startsWith("###")) {
+                prefixes[i] = "### "; texts[i] = l.substring(3).trim();
+            } else if (l.startsWith("##")) {
+                prefixes[i] = "## "; texts[i] = l.substring(2).trim();
+            } else if (l.startsWith("#")) {
+                prefixes[i] = "# "; texts[i] = l.substring(1).trim();
+            } else if (l.startsWith(">")) {
+                prefixes[i] = "> "; texts[i] = l.substring(1).trim();
+            } else if (l.startsWith("* ")) {
+                prefixes[i] = "* "; texts[i] = l.substring(2).trim();
+            } else {
+                prefixes[i] = ""; texts[i] = l;
+            }
+            if (!texts[i].isEmpty()) idx.add(i);
+        }
+        // Batch lines separated by '\n' up to ~1800 chars; fall back per-line if line counts differ
+        for (int s = 0; s < idx.size(); ) {
+            int e = s, len = 0;
+            StringBuilder batch = new StringBuilder();
+            while (e < idx.size() && (e == s || len + 1 + texts[idx.get(e)].length() <= 1800)) {
+                String t = texts[idx.get(e)];
+                if (e > s) { batch.append('\n'); len++; }
+                batch.append(t);
+                len += t.length();
+                e++;
+            }
+            String out = translate(batch.toString(), cfg);
+            String[] parts = out.split("\n", -1);
+            if (parts.length == e - s) {
+                for (int k = s; k < e; k++) texts[idx.get(k)] = parts[k - s];
+            } else {
+                for (int k = s; k < e; k++) texts[idx.get(k)] = translate(texts[idx.get(k)], cfg);
+            }
+            s = e;
+        }
+        StringBuilder res = new StringBuilder(gmi.length() + 64);
+        for (int i = 0; i < lines.length; i++) {
+            if (i > 0) res.append('\n');
+            res.append(prefixes[i]);
+            if (texts[i] != null) res.append(texts[i]);
+        }
+        return res.toString();
+    }
+}
