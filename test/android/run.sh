@@ -1,7 +1,7 @@
 #!/bin/bash
-# Android UI tests (bookmarks, colours) on a running emulator. They ERASE the app's data on that device.
+# Android UI tests (bookmarks, colours, identities, navigation, settings) on a running emulator. They ERASE the app's data on that device.
 # The app is built here without R8, so the test can see its classes, and signed with a throw-away key.
-# env: SDK (default $ANDROID_HOME or ~/android-sdk), build-tools 35.0.0 + platform android-35, JDK 21
+# needs openssl; env: SDK (default $ANDROID_HOME or ~/android-sdk), build-tools 35.0.0 + platform android-35, JDK 21
 set -e
 cd "$(dirname "$0")"
 SDK=${SDK:-${ANDROID_HOME:-$HOME/android-sdk}}; BT=$SDK/build-tools/35.0.0; AJ=$SDK/platforms/android-35/android.jar
@@ -19,8 +19,28 @@ ${J}jar cf $O/app.jar -C $O/app .
 $BT/d8 --min-api 24 --lib $AJ --output $O/dex-app $O/app.jar
 (cd $O/dex-app && zip -q ../app.unsigned.apk classes*.dex)
 
+# throw-away keys for the identity tests, made fresh on every run (none is stored in the repository)
+K=$O/keys; mkdir -p $K $O/gen/t/s
+cert() { openssl req -x509 -newkey "$2" -pkeyopt "$3" -nodes -keyout $K/$1.key -out $K/$1.crt -days 2 -subj /CN=$4 2>/dev/null; }
+cert ec ec ec_paramgen_curve:prime256v1 imported
+cert rsa rsa rsa_keygen_bits:2048 imported
+cert server ec ec_paramgen_curve:prime256v1 server
+openssl ec -in $K/ec.key -out $K/sec1.key 2>/dev/null
+openssl rsa -in $K/rsa.key -traditional -out $K/pkcs1.key 2>/dev/null
+java_string() { cat "$@" | sed 's/.*/"&\\n"/' | paste -sd+ -; }
+{
+  echo 'package t.s;'
+  echo 'final class Pem {'
+  echo "  static final String EC = $(java_string $K/ec.crt $K/ec.key);"
+  echo "  static final String SEC1 = $(java_string $K/ec.crt $K/sec1.key);"
+  echo "  static final String RSA = $(java_string $K/rsa.crt $K/rsa.key);"
+  echo "  static final String PKCS1 = $(java_string $K/rsa.crt $K/pkcs1.key);"
+  echo "  static final String SERVER = $(java_string $K/server.crt $K/server.key);"
+  echo '}'
+} > $O/gen/t/s/Pem.java
+
 $BT/aapt2 link -I $AJ --manifest AndroidManifest.xml -o $O/test.unsigned.apk
-${J}javac -nowarn -encoding UTF-8 -source 8 -target 8 -bootclasspath $BOOT -cp $O/app.jar -d $O/test t/s/*.java
+${J}javac -nowarn -encoding UTF-8 -source 8 -target 8 -bootclasspath $BOOT -cp $O/app.jar -d $O/test t/s/*.java $O/gen/t/s/Pem.java
 ${J}jar cf $O/test.jar -C $O/test .
 $BT/d8 --min-api 24 --lib $AJ --classpath $O/app.jar --output $O/dex-test $O/test.jar
 (cd $O/dex-test && zip -q ../test.unsigned.apk classes*.dex)

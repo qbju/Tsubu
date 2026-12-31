@@ -218,6 +218,7 @@ final class Old {
             String alt = null;
             for (int i = 1; i < ps.length; i++) {
                 String x = ps[i].startsWith("\n") ? ps[i].substring(1) : ps[i];
+                if (x.startsWith("\n")) x = "\n" + x; // a part with no headers
                 int e = x.indexOf("\n\n");
                 if (e < 0) continue;
                 String hs = x.substring(0, e).replaceAll("\n[ \t]+", " "), pct = "", pte = null, name = null;

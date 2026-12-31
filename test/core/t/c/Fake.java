@@ -10,18 +10,18 @@ import java.util.concurrent.*;
 import javax.net.ssl.*;
 
 /** Local TCP / TLS servers and throw-away certificates: no test touches the internet. */
-final class Fake implements AutoCloseable {
-    interface Handler { void run(Socket s, InputStream in, OutputStream out) throws Exception; }
+public final class Fake implements AutoCloseable {
+    public interface Handler { void run(Socket s, InputStream in, OutputStream out) throws Exception; }
 
     private static final char[] PW = "changeit".toCharArray();
     private static final Map<String, KeyStore> STORES = new HashMap<>();
 
     final ServerSocket ss;
-    final int port;
+    public final int port;
     /** request lines, in the order the server read them */
-    final BlockingQueue<String> got = new LinkedBlockingQueue<>();
+    public final BlockingQueue<String> got = new LinkedBlockingQueue<>();
     /** client certificate subjects seen by a TLS server ("" = none sent) */
-    final BlockingQueue<String> peers = new LinkedBlockingQueue<>();
+    public final BlockingQueue<String> peers = new LinkedBlockingQueue<>();
     volatile Throwable error;
     private final List<Socket> open = Collections.synchronizedList(new ArrayList<Socket>());
 
@@ -54,11 +54,11 @@ final class Fake implements AutoCloseable {
 
     static void daemon(Runnable r) { Thread t = new Thread(r); t.setDaemon(true); t.start(); }
 
-    static Fake tcp(Handler h) throws Exception { return new Fake(new ServerSocket(0, 50, InetAddress.getByName("127.0.0.1")), h); }
+    public static Fake tcp(Handler h) throws Exception { return new Fake(new ServerSocket(0, 50, InetAddress.getByName("127.0.0.1")), h); }
 
-    static Fake tls(String cert, Handler h) throws Exception { return tls(cert, 0, false, h); }
+    public static Fake tls(String cert, Handler h) throws Exception { return tls(cert, 0, false, h); }
 
-    static Fake tls(String cert, int port, boolean wantClient, Handler h) throws Exception {
+    public static Fake tls(String cert, int port, boolean wantClient, Handler h) throws Exception {
         KeyManagerFactory kf = KeyManagerFactory.getInstance(KeyManagerFactory.getDefaultAlgorithm());
         kf.init(store(cert), PW);
         SSLContext c = SSLContext.getInstance("TLS");
@@ -75,7 +75,7 @@ final class Fake implements AutoCloseable {
     }
 
     /** an EC key and self-signed certificate made by keytool, one per name */
-    static synchronized KeyStore store(String name) throws Exception {
+    public static synchronized KeyStore store(String name) throws Exception {
         KeyStore k = STORES.get(name);
         if (k != null) return k;
         Path d = Files.createTempDirectory("tsubu-cert");
@@ -93,34 +93,34 @@ final class Fake implements AutoCloseable {
         return k;
     }
 
-    static KeyManager keyManager(String name) throws Exception {
+    public static KeyManager keyManager(String name) throws Exception {
         KeyManagerFactory kf = KeyManagerFactory.getInstance(KeyManagerFactory.getDefaultAlgorithm());
         kf.init(store(name), PW);
         return kf.getKeyManagers()[0];
     }
 
     // ---- handler helpers ----
-    String req(InputStream in) throws Exception {
+    public String req(InputStream in) throws Exception {
         byte[] b = Util.lb(in, 8192);
         String s = b == null ? "<eof>" : new String(b, "UTF-8");
         got.add(s);
         return s;
     }
 
-    static void send(OutputStream o, String s) throws IOException { o.write(s.getBytes("UTF-8")); o.flush(); }
+    public static void send(OutputStream o, String s) throws IOException { o.write(s.getBytes("UTF-8")); o.flush(); }
 
     /** read one request line, answer with a fixed reply */
-    static Fake reply(String reply) throws Exception {
+    public static Fake reply(String reply) throws Exception {
         final Fake[] f = new Fake[1];
         return f[0] = tcp((s, in, o) -> { f[0].req(in); send(o, reply); });
     }
 
-    static Fake tlsReply(String cert, String reply) throws Exception {
+    public static Fake tlsReply(String cert, String reply) throws Exception {
         final Fake[] f = new Fake[1];
         return f[0] = tls(cert, (s, in, o) -> { f[0].req(in); send(o, reply); });
     }
 
-    String next() throws Exception {
+    public String next() throws Exception {
         String s = got.poll(10, TimeUnit.SECONDS);
         if (s == null) throw new AssertionError("the server received nothing");
         return s;

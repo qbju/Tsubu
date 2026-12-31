@@ -38,12 +38,12 @@ Bump `versionCode` / `versionName` in `app/AndroidManifest.xml` for each release
 ```
 sudo apt install junit5 xvfb        # the JUnit console jar; or set JUNIT=/path/to/jar
 xvfb-run -a ./test/run.sh           # core + desktop (core alone needs no display: ./test/run.sh core)
-./test/android/run.sh               # bookmarks and colours on an emulator (erases tsubu's data there)
+./test/android/run.sh               # Android UI on an emulator (erases tsubu's data there)
 ```
 
 - `test/core/` every protocol, live streaming, TOFU and client certificates, IRC, against servers on 127.0.0.1 (ports are random, except 1965 for the TLS case of `text://`)
-- `test/desktop/` bookmarks and colours of the Swing window
-- `test/android/` the same on Android, with a bare `Instrumentation` (no AndroidX)
+- `test/desktop/` bookmarks, colours, identities, rendering, navigation and settings of the Swing window
+- `test/android/` bookmarks, colours, identities, navigation and settings on Android, with a bare `Instrumentation` (no AndroidX)
 
 `.github/workflows/test.yml` runs all of them on every push to `main` and on pull requests.
 

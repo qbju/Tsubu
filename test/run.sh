@@ -23,5 +23,5 @@ run() { # name, sources...
 }
 
 if [ $WHAT = core ] || [ $WHAT = all ]; then run core core/src/t/c/*.java test/core/t/c/*.java; fi
-if [ $WHAT = desktop ] || [ $WHAT = all ]; then run desktop core/src/t/c/*.java desktop/src/t/d/*.java test/desktop/t/d/*.java; fi
+if [ $WHAT = desktop ] || [ $WHAT = all ]; then run desktop core/src/t/c/*.java desktop/src/t/d/*.java test/core/t/c/Fake.java test/desktop/t/d/*.java; fi
 exit $fail
