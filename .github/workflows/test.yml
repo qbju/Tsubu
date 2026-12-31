@@ -60,6 +60,7 @@ jobs:
           keytool -genkeypair -keystore "$RUNNER_TEMP/k/k.jks" -storetype PKCS12 -storepass throwaway -alias tsubu \
             -keyalg EC -groupname secp256r1 -dname CN=throwaway -validity 1 > /dev/null 2>&1
           KS="$RUNNER_TEMP/k/k.jks" KSP="$RUNNER_TEMP/k/p" JAVA_HOME="$JAVA_HOME" ./app/build.sh
+          PLUS=1 KS="$RUNNER_TEMP/k/k.jks" KSP="$RUNNER_TEMP/k/p" JAVA_HOME="$JAVA_HOME" ./app/build.sh
 
       - name: Enable KVM
         run: |

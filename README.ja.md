@@ -9,7 +9,8 @@ Gemini のカプセル、Gopher、Spartan、Nex、Scroll などをひとつの�
 ## 入手
 
 - **Android 7.0 以上**: https://tsubu.surge.sh（または GitHub の最新リリース）から APK を落としてインストール。
-- **Linux・Windows・macOS**: `tsubu-desktop.jar` を落として `java -jar tsubu-desktop.jar`（Java 11 以上）。機能は Android 版と同じ。
+- **tsubu+**: 同じ場所の `tsubu-plus.apk` は Usenet 入りで 50 KB の縛りなしの版。通常版と並べて入れられます。
+- **Linux・Windows・macOS**: `tsubu-desktop.jar` を落として `java -jar tsubu-desktop.jar`（Java 11 以上）。機能は Android 版（tsubu+）と同じ。
 - **Gemini**: 同じファイルを `gemini://qbju.srht.site/tsubu/` にも置いてるので、スモールネットの中からも入手できます。
 
 ## まずはここから
@@ -34,7 +35,7 @@ Gemini のカプセル、Gopher、Spartan、Nex、Scroll などをひとつの�
 | `finger://host/user` | その人の近況（.plan） |
 | `irc://[nick@]host/channel`、`ircs://…` | チャットタブで開く |
 | `dict://dict.org/単語` | 単語を引く |
-| `news://`、`nntp://`、`nntps://` | Usenet のグループを読む |
+| `news://`、`nntp://`、`nntps://` | Usenet のグループを読む（tsubu+ と desktop 版） |
 | `titan://` | 対応カプセルにテキストを投稿 |
 | `misfin://` | Gemini 流のメールを送る（⋯ メニューから） |
 

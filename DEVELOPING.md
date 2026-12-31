@@ -28,6 +28,7 @@ Android needs build-tools 35.0.0, platform android-35, JDK 21 and Python with `z
 ```
 pip install zopfli
 KS=path/to/tsubu.jks KSP=path/to/tsubu.pass ./app/build.sh    # app/out/tsubu.apk
+PLUS=1 KS=... KSP=... ./app/build.sh                           # app/out-plus/tsubu.apk: tsubu+ (io.github.qbju.tsubu.plus, with Usenet; core/src/t/c/V.java is replaced by the build)
 ./desktop/build.sh                                             # desktop/out/tsubu.jar
 ```
 

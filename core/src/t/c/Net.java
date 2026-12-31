@@ -289,7 +289,7 @@ public abstract class Net<D> implements X509TrustManager {
                 String pp = qi < 0 ? path : path.substring(0, qi), q = qi < 0 ? null : path.substring(qi + 1);
                 String base = sch + "://" + hp + "/";
                 InputStream bi = new java.io.BufferedInputStream(so.getInputStream());
-                String g = sch.equals("dict") ? Old.dict(bi, so.getOutputStream(), base, pp, q, fin) : Old.news(bi, so.getOutputStream(), base, pp, q, fin);
+                String g = sch.equals("dict") ? Old.dict(bi, so.getOutputStream(), base, pp, q, fin) : V.NEWS ? Old.news(bi, so.getOutputStream(), base, pp, q, fin) : "Usenet is in tsubu+ (and the desktop app).";
                 if (g == null) { so.close(); ask(sch.equals("dict") ? "Word to look up" : "Find a group", u.replaceFirst("\\?.*", ""), false, false); return null; }
                 return gem(g, u, false, fin, null);
             }

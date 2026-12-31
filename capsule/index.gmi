@@ -7,6 +7,7 @@ A whole smolnet browser in one grain of rice: {KB} KB on Android (v{V}, goal: un
 ## ダウンロード / Get it
 
 => tsubu-{V}.apk tsubu v{V} (Android 7.0+)
+=> tsubu-plus.apk tsubu+ (Usenet 入り / with Usenet)
 => tsubu-desktop.jar tsubu-desktop.jar (Linux / Windows / macOS, Java 11+: java -jar tsubu-desktop.jar)
 => tsubu-mini.apk tsubu-mini (初代 v0.1 / the original v0.1)
 => SHA256SUMS SHA256SUMS
@@ -17,7 +18,7 @@ A whole smolnet browser in one grain of rice: {KB} KB on Android (v{V}, goal: un
 * text:// kepler:// keplers://
 * finger:// dict:// titan:// misfin://
 * irc:// ircs:// (チャットタブ / chat tabs)
-* news:// nntp:// nntps:// (Usenet)
+* news:// nntp:// nntps:// (Usenet, tsubu+ / desktop)
 
 ## まずはここから / Where to start
 

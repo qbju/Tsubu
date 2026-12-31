@@ -47,6 +47,9 @@ jobs:
       - name: Build tsubu
         run: JAVA_HOME="$JAVA_HOME" ./app/build.sh
 
+      - name: Build tsubu+ (with Usenet)
+        run: PLUS=1 JAVA_HOME="$JAVA_HOME" ./app/build.sh
+
       - name: Variants from their branches (mini, fat)
         run: |
           git fetch -q --depth 1 origin mini:refs/remotes/origin/mini fat:refs/remotes/origin/fat
@@ -66,6 +69,7 @@ jobs:
         run: |
           V=$(grep -o 'versionName="[^"]*"' app/AndroidManifest.xml | cut -d'"' -f2)
           cp app/out/tsubu.apk "site/tsubu-$V.apk"
+          cp app/out-plus/tsubu.apk site/tsubu-plus.apk
           cp mini/out/tsubu-mini.apk site/tsubu-mini.apk
           cp desktop/out/tsubu.jar site/tsubu-desktop.jar
           cp fat/out/fat-tsubu.apk site/fat-tsubu.apk
@@ -81,6 +85,7 @@ jobs:
           name: apks
           path: |
             app/out/tsubu.apk
+            app/out-plus/tsubu.apk
             mini/out/tsubu-mini.apk
             desktop/out/tsubu.jar
             fat/out/fat-tsubu.apk
@@ -103,7 +108,7 @@ jobs:
           V=$(grep -o 'versionName="[^"]*"' app/AndroidManifest.xml | cut -d'"' -f2)
           KB=$(( ($(stat -c%s app/out/tsubu.apk) + 1023) / 1024 ))
           mkdir -p cap && cp capsule/*.gmi cap/
-          cp "site/tsubu-$V.apk" site/tsubu-mini.apk site/tsubu-desktop.jar cap/
+          cp "site/tsubu-$V.apk" site/tsubu-plus.apk site/tsubu-mini.apk site/tsubu-desktop.jar cap/
           (cd cap && sha256sum *.apk *.jar > SHA256SUMS)
           sed -i "s/{V}/$V/g; s/{KB}/$KB/g" cap/index.gmi
           tar -C cap -czf cap.tar.gz .
@@ -118,13 +123,14 @@ jobs:
           V=$(grep -o 'versionName="[^"]*"' app/AndroidManifest.xml | cut -d'"' -f2)
           mkdir -p rel
           cp app/out/tsubu.apk "rel/tsubu-$V.apk"
+          cp app/out-plus/tsubu.apk rel/tsubu-plus.apk
           cp mini/out/tsubu-mini.apk rel/tsubu-mini.apk
           cp desktop/out/tsubu.jar rel/tsubu-desktop.jar
           cp fat/out/fat-tsubu.apk rel/fat-tsubu.apk
           (cd rel && sha256sum * > SHA256SUMS)
           if ! gh release view "v$V" > /dev/null 2>&1; then
             git log -1 --format=%B > notes.txt
-            printf '\n\nAndroid: tsubu-%s.apk / Desktop (Java 11+): tsubu-desktop.jar / desktop-lite: tsubu-lite-*.zip (added by the lite workflow)\n' "$V" >> notes.txt
+            printf '\n\nAndroid: tsubu-%s.apk (tsubu-plus.apk adds Usenet) / Desktop (Java 11+): tsubu-desktop.jar / desktop-lite: tsubu-lite-*.zip (added by the lite workflow)\n' "$V" >> notes.txt
             gh release create "v$V" --target "$GITHUB_SHA" --title "tsubu v$V" --notes-file notes.txt
           fi
           gh release upload "v$V" rel/* --clobber
