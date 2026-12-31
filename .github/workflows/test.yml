@@ -75,3 +75,65 @@ jobs:
           arch: x86_64
           disable-animations: true
           script: ./test/android/run.sh && ./test/android/release.sh
+
+  live:
+    name: real servers (molly-brown + pygopherd)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Install JUnit, molly-brown and pygopherd
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq junit5 molly-brown pygopherd > /dev/null
+
+      - name: Run LiveServerTest against molly-brown and pygopherd
+        run: |
+          set -euo pipefail
+          D="$RUNNER_TEMP/live"
+          mkdir -p "$D/gemini/sub" "$D/gopher" test/out/live test/out/home-live
+          printf '# Hello from molly-brown\n\n=> sub/note.gmi Note\n' > "$D/gemini/index.gmi"
+          printf '# Subpage\n' > "$D/gemini/sub/note.gmi"
+          printf 'Hello from pygopherd\r\n' > "$D/gopher/hello.txt"
+
+          openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -nodes \
+            -keyout "$D/key.pem" -out "$D/cert.pem" -days 1 -subj "/CN=127.0.0.1" 2>/dev/null
+
+          cat > "$D/molly.conf" <<EOF
+          Port = 1965
+          Hostname = "127.0.0.1"
+          CertPath = "$D/cert.pem"
+          KeyPath = "$D/key.pem"
+          DocBase = "$D/gemini"
+          EOF
+
+          cp /etc/pygopherd/pygopherd.conf "$D/pygopherd.conf"
+          sed -i -E \
+            -e 's|^#?[[:space:]]*detach[[:space:]]*=.*|detach = no|' \
+            -e 's|^#?[[:space:]]*usechroot[[:space:]]*=.*|usechroot = no|' \
+            -e 's|^#?[[:space:]]*interface[[:space:]]*=.*|interface = 127.0.0.1|' \
+            -e 's|^#?[[:space:]]*port[[:space:]]*=.*|port = 7070|' \
+            -e 's|^#?[[:space:]]*root[[:space:]]*=.*|root = '"$D/gopher"'|' \
+            -e 's|^#?[[:space:]]*pidfile[[:space:]]*=.*|pidfile = '"$D/pygopherd.pid"'|' \
+            -e 's|^#?[[:space:]]*setuid[[:space:]]*=.*|# setuid =|' \
+            -e 's|^#?[[:space:]]*setgid[[:space:]]*=.*|# setgid =|' \
+            "$D/pygopherd.conf"
+
+          molly-brown -c "$D/molly.conf" &
+          MP=$!
+          pygopherd "$D/pygopherd.conf" &
+          PP=$!
+          trap 'kill $MP $PP 2>/dev/null || true' EXIT
+
+          for i in $(seq 1 30); do
+            python3 -c 'import socket; s=socket.create_connection(("127.0.0.1",1965),0.5); s.close(); s=socket.create_connection(("127.0.0.1",7070),0.5); s.close()' 2>/dev/null && break
+            sleep 0.5
+          done
+
+          JUNIT=/usr/share/java/junit-platform-console-standalone.jar
+          javac -nowarn -encoding UTF-8 --release 11 -cp "$JUNIT" -d test/out/live core/src/t/c/*.java test/core/t/c/Fake.java test/core/t/c/TestNet.java test/core/t/c/LiveServerTest.java
+          java -Duser.home="$PWD/test/out/home-live" -Dtsubu.live=1 -jar "$JUNIT" -cp test/out/live --select-class t.c.LiveServerTest --fail-if-no-tests --disable-banner
