@@ -60,8 +60,52 @@ abstract class U extends R {
     void menu() {
         final String u = cur.url, ti = cur.ttl;
         final boolean bm = has("bm", Net.clean(u)), sb = has("sub", Net.clean(u)), gm = u.startsWith("gemini:");
-        final String[] it = {"Reload", "Bookmarks", "History", sb ? "Unsubscribe" : "Subscribe to this page", "Feeds", "Find in page", "Upload here (Titan)", "Send Misfin mail", "Save page to file", "Share link", "Set as home page", "Settings"};
+        String[] it = {"Reload", "Bookmarks", "History", sb ? "Unsubscribe" : "Subscribe to this page", "Feeds", "Find in page", "Upload here (Titan)", "Send Misfin mail", "Save page to file", "Share link", "Set as home page", "Settings"};
+        if (t.c.V.TR) { it = java.util.Arrays.copyOf(it, 13); it[12] = "Translate page"; }
         new AlertDialog.Builder(this).setItems(it, new D(this, 1, u, ti, sb, gm)).show();
+    }
+
+    /** the translator settings: the chosen preset, with whatever fields the user filled in (unless only the preset is wanted) */
+    t.c.Tr.Cfg trc(boolean preset) {
+        String lg = sp.getString("trl", "");
+        t.c.Tr.Cfg c = t.c.Tr.preset(new String[]{"google", "deepl", "libre"}[sp.getInt("trp", 0) % 3], lg.length() > 0 ? lg : t.c.Util.langs().split(",")[0]);
+        if (preset) return c;
+        String v;
+        if ((v = sp.getString("tru", "")).length() > 0) c.url = v;
+        if ((v = sp.getString("trh", "")).length() > 0) c.headers = v;
+        if ((v = sp.getString("trb", "")).length() > 0) c.body = v;
+        if ((v = sp.getString("trr", "")).length() > 0) c.regex = v;
+        return c;
+    }
+
+    /** tsubu+: translate this page through the configured service (sends the page's text there) and show it in place */
+    void tr() {
+        final T ta = cur;
+        final byte[] raw = ta.raw;
+        final String m = ta.mime == null ? "" : ta.mime.toLowerCase();
+        if (raw == null || !(m.length() == 0 || m.startsWith("text/"))) { new AlertDialog.Builder(this).setMessage("Nothing to translate on this page.").show(); return; }
+        final t.c.Tr.Cfg c = trc(false);
+        final int g = ta.gen;
+        pb.setVisibility(View.VISIBLE);
+        new Thread() { public void run() {
+            String err = null;
+            CharSequence b = null;
+            try {
+                String s = new String(raw, "UTF-8");
+                boolean gm = m.length() == 0 || m.startsWith("text/gemini");
+                b = body((gm ? t.c.Tr.translateGem(s, c) : t.c.Tr.translate(s, c)).getBytes("UTF-8"), gm ? "text/gemini" : "text/plain", ta.url, false, new String[]{ta.url, null, null, null, null}, null);
+            } catch (Exception e) { err = "Translation failed: " + e.getMessage(); }
+            final String er = err;
+            final CharSequence bb = b;
+            runOnUiThread(new Runnable() { public void run() {
+                pb.setVisibility(View.INVISIBLE);
+                if (er != null) { new AlertDialog.Builder(U.this).setMessage(er).show(); return; }
+                if (g != ta.gen) return;
+                ta.body = bb;
+                ta.lim = 0;
+                if (ta == cur) show(ta);
+            } });
+        } }.start();
     }
 
     static Typeface face(int i) { return i == 1 ? Typeface.SERIF : i == 2 ? Typeface.MONOSPACE : Typeface.DEFAULT; }
@@ -258,6 +302,24 @@ abstract class U extends R {
         gs.setChecked(sp.getBoolean("gs", true));
         l.addView(gs);
         choose(l, "Fetch Gemstyle", "gsm", "Only when declared", "Also look for it");
+        // tsubu+: the translator (a preset, or your own request template; empty fields keep the preset's)
+        final EditText[] tf = new EditText[5];
+        if (t.c.V.TR) {
+            sec(l, "TRANSLATION");
+            choose(l, "Service", "trp", "Google", "DeepL", "LibreTranslate");
+            t.c.Tr.Cfg pc = trc(true);
+            String[] k = {"trl", "tru", "trh", "trb", "trr"}, hn = {"Language (" + pc.lang + ")", "URL", "Headers, one per line", "Body (empty: GET)", "Answer regex"}, hv = {pc.lang, pc.url, pc.headers, pc.body, pc.regex};
+            for (int i = 0; i < 5; i++) {
+                lab(l, hn[i]);
+                EditText e = tf[i] = new EditText(this);
+                e.setTextColor(fg);
+                e.setTextSize(13);
+                e.setHint(hv[i]);
+                e.setText(sp.getString(k[i], ""));
+                if (i == 0) e.setSingleLine();
+                l.addView(e);
+            }
+        }
         sec(l, "HOME PAGE");
         final EditText hp = new EditText(this);
         hp.setSingleLine();
@@ -283,6 +345,7 @@ abstract class U extends R {
         dl.setOnDismissListener(new android.content.DialogInterface.OnDismissListener() {
             public void onDismiss(android.content.DialogInterface d) {
                 String h = hp.getText().toString().trim();
+                if (t.c.V.TR) { String[] k = {"trl", "tru", "trh", "trb", "trr"}; for (int i = 0; i < 5; i++) ed.putString(k[i], tf[i].getText().toString().trim()); }
                 ed.putBoolean("gs", gs.isChecked()).putString("home", h.length() > 0 ? h : "about:home").commit();
                 if (look().equals(before)) return;
                 Net.SC.clear();
@@ -426,6 +489,7 @@ abstract class U extends R {
                     case 7: save(); break;
                     case 8: startActivity(Intent.createChooser(new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, u), null)); break;
                     case 9: sp.edit().putString("home", Net.clean(u)).apply(); break;
+                    case 11: if (t.c.V.TR) tr(); break;
                     default: settings();
                 }
                 return;

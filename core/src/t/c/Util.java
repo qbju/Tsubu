@@ -216,7 +216,7 @@ public final class Util {
     static final String Z = "\u200B";
 
     /** languages for Scroll and Kepler requests: the device's language, then English */
-    static String langs() {
+    public static String langs() {
         String l = java.util.Locale.getDefault().toLanguageTag().split("-")[0];
         return l.equals("en") || l.equals("und") ? "en" : l + ",en";
     }

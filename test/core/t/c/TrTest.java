@@ -32,8 +32,10 @@ class TrTest {
         assertThrows(IOException.class, () -> Tr.extract("{}", "\"text\":\"(.*?)\"", true));
     }
 
-    @Test void presetsArePopulated() {
+    @Test void presetsArePopulated() throws Exception {
         Tr.Cfg g = Tr.preset("google", "ja");
+        String dj = "{\"sentences\":[{\"trans\":\"こんにちは\\n\",\"orig\":\"Hello\\n\"},{\"trans\":\"世界\",\"orig\":\"world\"}],\"src\":\"en\"}";
+        assertEquals("こんにちは\n世界", Tr.extract(dj, g.regex, g.jsonUnescape), "only the translations, no hashes or language codes");
         assertTrue(g.url.contains("{{text}}") && g.body.isEmpty());
         Tr.Cfg d = Tr.preset("deepl", "ja");
         assertTrue(d.headers.contains("Authorization:") && d.body.contains("{{text_json}}") && "JA".equals(d.lang));

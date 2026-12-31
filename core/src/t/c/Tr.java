@@ -47,10 +47,11 @@ public final class Tr {
                 l,
                 true);
         return new Cfg(
-            "https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl={{lang}}&dt=t&q={{text}}",
+            // dj=1: {"sentences":[{"trans":...}]}; the array form also holds hashes and language codes in ["..."]
+            "https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl={{lang}}&dt=t&dj=1&q={{text}}",
             "",
             "",
-            "\\[\"((?:\\\\.|[^\"\\\\])*)\"",
+            "\"trans\"\\s*:\\s*\"((?:\\\\.|[^\"\\\\])*)\"",
             l,
             true);
     }
