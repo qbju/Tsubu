@@ -57,3 +57,7 @@ Secrets: `KEYSTORE_B64`, `KEYSTORE_PASS`, `SURGE_LOGIN`, `SURGE_TOKEN`. Without 
 
 No AndroidX, no layout XML, few classes, one listener class for dialogs, shared core code, R8, zopfli, v2 signing only. New features need size cuts first to stay under 50 KB (counted in KiB: 51,200 bytes; sizes shown are KiB rounded up).
 
+
+## Gemini capsule (sr.ht pages)
+
+`capsule/*.gmi` is published by build.yml to gemini://qbju.srht.site/tsubu/ together with the APK, mini APK and desktop jar. `{V}` and `{KB}` in the .gmi files are filled in by CI. Needs the GitHub secret `SRHT_PAGES_TOKEN` (a meta.sr.ht personal access token limited to pages.sr.ht PAGES:RW); without it the step is skipped.

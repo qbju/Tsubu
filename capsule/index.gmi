@@ -1,0 +1,34 @@
+# tsubu
+
+一粒のスモールネットブラウザ。Android版はたった {KB} KB（v{V}、目標は50 KB未満）。広告なし、トラッキングなし、権限はインターネットだけ。
+
+A whole smolnet browser in one grain of rice: {KB} KB on Android (v{V}, goal: under 50 KB). No ads, no tracking, internet permission only.
+
+## ダウンロード / Get it
+
+=> tsubu-{V}.apk tsubu v{V} (Android 7.0+)
+=> tsubu-desktop.jar tsubu-desktop.jar (Linux / Windows / macOS, Java 11+: java -jar tsubu-desktop.jar)
+=> tsubu-mini.apk tsubu-mini (初代 v0.1 / the original v0.1)
+=> SHA256SUMS SHA256SUMS
+
+## 対応 / What you can type
+
+* gemini:// gopher:// spartan:// nex:// scroll:// guppy://
+* text:// kepler:// keplers://
+* finger:// dict:// titan:// misfin://
+* irc:// ircs:// (チャットタブ / chat tabs)
+* news:// nntp:// nntps:// (Usenet)
+
+## まずはここから / Where to start
+
+=> gemini://geminiprotocol.net/ Gemini とは / What Gemini is
+=> gopher://gopher.floodgap.com/ Floodgap (Gopher)
+=> spartan://mozz.us/ mozz.us (Spartan)
+=> nex://nightfall.city/ nightfall.city (Nex)
+=> gemini://aurasearch.ddns.net/s/ AuraSearch
+
+## ソース / Source
+
+=> https://github.com/qbju/Tsubu GitHub (MIT)
+=> https://git.sr.ht/~qbju/Tsubu sr.ht ミラー / mirror
+=> https://tsubu.surge.sh Web版の紹介ページ / web page

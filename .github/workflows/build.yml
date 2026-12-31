@@ -94,6 +94,22 @@ jobs:
           if [ -z "$SURGE_TOKEN" ]; then echo "::warning::SURGE_TOKEN not set, skipping publish"; exit 0; fi
           npx --yes surge ./site tsubu.surge.sh
 
+      - name: Publish Gemini capsule to gemini://qbju.srht.site/tsubu/
+        if: env.REAL_KEY == '1'
+        env:
+          SRHT_PAGES_TOKEN: ${{ secrets.SRHT_PAGES_TOKEN }}
+        run: |
+          if [ -z "$SRHT_PAGES_TOKEN" ]; then echo "::warning::SRHT_PAGES_TOKEN not set, skipping capsule"; exit 0; fi
+          V=$(grep -o 'versionName="[^"]*"' app/AndroidManifest.xml | cut -d'"' -f2)
+          KB=$(( ($(stat -c%s app/out/tsubu.apk) + 1023) / 1024 ))
+          mkdir -p cap && cp capsule/*.gmi cap/
+          cp "site/tsubu-$V.apk" site/tsubu-mini.apk site/tsubu-desktop.jar cap/
+          (cd cap && sha256sum *.apk *.jar > SHA256SUMS)
+          sed -i "s/{V}/$V/g; s/{KB}/$KB/g" cap/index.gmi
+          tar -C cap -czf cap.tar.gz .
+          curl -fsS --oauth2-bearer "$SRHT_PAGES_TOKEN" -Fcontent=@cap.tar.gz -Fprotocol=GEMINI \
+            https://pages.sr.ht/publish/qbju.srht.site/tsubu
+
       - name: GitHub release (v<versionName>; a push with the same version refreshes its files)
         if: env.REAL_KEY == '1'
         env:
