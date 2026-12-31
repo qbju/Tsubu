@@ -32,7 +32,9 @@ for n in app test; do
 done
 
 # never wipe a real phone by accident
-if [ "$(adb shell getprop ro.boot.qemu | tr -d '\r')" != 1 ] && [ "$TSUBU_WIPE" != 1 ]; then
+# ro.boot.qemu on newer images, ro.kernel.qemu on old ones (API 24)
+Q=$(adb shell 'getprop ro.boot.qemu; getprop ro.kernel.qemu' | tr -d '\r')
+if ! echo "$Q" | grep -qx 1 && [ "$TSUBU_WIPE" != 1 ]; then
   echo "not an emulator: these tests uninstall tsubu and its bookmarks. Set TSUBU_WIPE=1 to go on." >&2; exit 1
 fi
 # a release build of tsubu has another signature, so it cannot be updated in place
