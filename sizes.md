@@ -30,3 +30,4 @@
 | 2026-12-31 | 0.42 (vc42) | 47626 | v0.42: tsubu+ (Usenet, no size goal) beside tsubu; Usenet leaves the plain Android app |
 | 2026-12-31 | 0.43 (vc43) | 47632 | v0.43: Guppy status lines 1 and 3 need their space (user patch); Edge case, Old and Util tests |
 | 2027-01-01 | 0.44 (vc44) | 47609 | v0.44: tsubu+ translates pages (menu Translate page; Settings > Translation: Google, DeepL, LibreTranslate or your own template) |
+| 2027-01-01 | 0.45 (vc45) | 47611 | v0.45: translator stops tripping 429 |
