@@ -190,7 +190,7 @@ abstract class U extends R {
                         java.security.PrivateKey pk = java.security.KeyFactory.getInstance(alg).generatePrivate(new java.security.spec.PKCS8EncodedKeySpec(k));
                         ks().setEntry(al, new java.security.KeyStore.PrivateKeyEntry(pk, new java.security.cert.Certificate[]{c}),
                             new android.security.keystore.KeyProtection.Builder(android.security.keystore.KeyProperties.PURPOSE_SIGN)
-                                .setDigests("NONE", "SHA-256", "SHA-384", "SHA-512").setSignaturePaddings("PKCS1").build());
+                                .setDigests("NONE", "SHA-256", "SHA-384", "SHA-512").setSignaturePaddings("PKCS1", "PSS").build());
                         tv.setText("Imported identity: " + c.getSubjectX500Principal().getName());
                     } catch (Exception x) { tv.setText("Import failed: " + x); }
     }
