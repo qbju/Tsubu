@@ -2,7 +2,7 @@
 
 [English](README.md) · [日本語](README.ja.md)
 
-A whole smolnet browser in one grain of rice: <!--kb-->50 KB<!--/kb--> on Android (<!--v-->v0.39<!--/v-->, goal: under 50 KB), no ads, no tracking, and the only permission it asks for is the internet.
+A whole smolnet browser in one grain of rice: <!--kb-->50 KB<!--/kb--> on Android (<!--v-->v0.40<!--/v-->, goal: under 50 KB), no ads, no tracking, and the only permission it asks for is the internet.
 
 Open Gemini capsules, Gopher holes, Spartan, Nex, Scroll and more from one address bar, chat on IRC, look up words, and read Usenet.
 

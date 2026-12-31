@@ -25,3 +25,4 @@
 | 2026-12-30 | 0.37 (vc37) | 49062 | v0.37: streaming text bodies (gemini/spartan/kepler/scroll/text/nex/finger/gopher 0): after 0.4 s of silence the page shows the lines so far and keeps growing, sticks to the bottom, no read timeout while live, socket closes on leaving the tab/reload; live streams keep the last 4 MB past 8 MB. Opens gemini://chat.mozz.us/stream |
 | 2026-12-31 | 0.38 (vc38) | 49156 | v0.38: tests, IRC /me fix, headerless MIME parts, RSA identities on TLS 1.3 |
 | 2026-12-31 | 0.39 (vc39) | 50645 | v0.39: Scroll formats per the 2026-12 spec, Spartan and Nex fixes, smaller dex |
+| 2026-12-31 | 0.40 (vc40) | 50996 | v0.40: no #fragment or user@ in Gemini-family requests, 1024-byte Gemini limit, Spartan file upload |
