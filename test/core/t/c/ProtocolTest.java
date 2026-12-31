@@ -97,7 +97,7 @@ class ProtocolTest {
     @Test void scroll() throws Exception {
         try (Fake f = Fake.tlsReply("a", "20 text/scroll\r\nAuthor\r\n2026-01-01\r\n2026-01-02\r\n# S\n")) {
             assertEquals("GEM:# S\n", net.get(at("scroll", f, "/")));
-            assertEquals(at("scroll", f, "/") + " ja,en\t", f.next());
+            assertEquals(at("scroll", f, "/") + " " + Util.langs() + "\t", f.next());
             assertTrue(net.lastSpartan);
         }
     }
@@ -105,7 +105,7 @@ class ProtocolTest {
     @Test void keplerPlain() throws Exception {
         try (Fake f = Fake.reply("20 6 2026 2027 text/plain\r\nkepler")) {
             assertEquals("BODY[text/plain]:kepler", net.get(at("kepler", f, "/")));
-            assertEquals(at("kepler", f, "/") + " 0 ja,en", f.next());
+            assertEquals(at("kepler", f, "/") + " 0 " + Util.langs(), f.next());
         }
     }
 

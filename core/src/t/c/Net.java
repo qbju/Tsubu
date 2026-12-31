@@ -469,11 +469,11 @@ public abstract class Net<D> implements X509TrustManager {
             // ;lang= ;view= are hints for the client: strip them, put them first in the lists (kept across a redirect)
             int q = r.indexOf('?');
             String a = q < 0 ? r : r.substring(0, q), lg = a.replaceFirst(".*?;lang=([^;/]*).*|.*", "$1"), vw = a.replaceFirst(".*?;view=([^;/]*).*|.*", "$1");
-            if (redirs == 0 || lv == null) lv = "ja,en\t";
+            if (redirs == 0 || lv == null) lv = langs() + "\t";
             if (vw.length() > 0) lv = lv.replaceFirst("\t", "\t" + dec(vw) + (lv.endsWith("\t") ? "" : ","));
             if (lg.length() > 0) lv = dec(lg) + "," + lv;
             put(o, a.replaceAll(";[^/]*", "") + (q < 0 ? "" : r.substring(q)) + " " + lv);
-        } else put(o, kp ? r + " 0 ja,en" : r);
+        } else put(o, kp ? r + " 0 " + langs() : r);
         if (up != null) o.write(up);
         o.flush();
         InputStream in = so.getInputStream();

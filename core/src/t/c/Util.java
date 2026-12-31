@@ -215,6 +215,12 @@ public final class Util {
     public static final java.util.HashMap<String, byte[]> PKG = new java.util.HashMap<>();
     static final String Z = "\u200B";
 
+    /** languages for Scroll and Kepler requests: the device's language, then English */
+    static String langs() {
+        String l = java.util.Locale.getDefault().toLanguageTag().split("-")[0];
+        return l.equals("en") || l.equals("und") ? "en" : l + ",en";
+    }
+
     /** a link line from position n: {url, label} (label "" when none) */
     public static String[] lk(String l, int n) {
         String r = l.substring(n).trim(), u = r.split("\\s", 2)[0];

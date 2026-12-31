@@ -122,7 +122,7 @@ class FormatTest {
         try (Fake f = Fake.tlsReply("a", "24 text/scrollmenu; lang=en\r\n\r\nThu\r\nSat\r\nen(text/scrollmenu)\r\n# M\n=> x X | 2026-12-16T00:00:00Z\n")) {
             String p = net.get(at("scroll", f, "/;lang=fr;view=.pdf"));
             assertEquals("GEM:# M\n=> " + at("scroll", f, "/x") + " X\n" + Z + I + "2026-12-16" + I + "\n", p, "the LanguageViews line is not part of the page");
-            assertEquals(at("scroll", f, "/") + " fr,ja,en\t.pdf", f.next(), "hints are stripped and go first");
+            assertEquals(at("scroll", f, "/") + " fr," + Util.langs() + "\t.pdf", f.next(), "hints are stripped and go first");
         }
         try (Fake f = Fake.tlsReply("a", "20 text/gemini\r\nA\r\n\r\n\r\nhello\n")) {
             assertEquals("BODY[text/gemini]:hello\n", net.get(at("scroll", f, "/g")), "a first line that is not LanguageViews stays");
@@ -145,7 +145,7 @@ class FormatTest {
         })) {
             assertEquals("BODY[text/gemini]:ok\n", net.get(at("scroll", s, "/one;lang=fr")));
             s.next();
-            assertEquals(at("scroll", s, "/two") + " fr,ja,en\t", s.next(), "query dropped, languages kept");
+            assertEquals(at("scroll", s, "/two") + " fr," + Util.langs() + "\t", s.next(), "query dropped, languages kept");
             assertTrue(net.get(at("scroll", s, "/loop")).contains("Loop"));
             assertTrue(net.get(at("scroll", s, "/far")).contains("Other host"));
             assertTrue(net.get(at("scroll", s, "/chain")).contains("2nd hop"));
@@ -184,7 +184,7 @@ class FormatTest {
             net.get("gemini://me@127.0.0.1:" + f.port + "/p?q#frag");
             assertEquals(at("gemini", f, "/p?q"), f.next());
             net.get("scroll://me@127.0.0.1:" + f.port + "/s#x");
-            assertEquals(at("scroll", f, "/s") + " ja,en\t", f.next());
+            assertEquals(at("scroll", f, "/s") + " " + Util.langs() + "\t", f.next());
             StringBuilder q = new StringBuilder();
             while (q.length() < 1100) q.append("x");
             assertEquals("TEXT:Address longer than 1024 bytes", net.get(at("gemini", f, "/?" + q)));
