@@ -143,4 +143,29 @@ class TrTest {
             srv.stop(0);
         }
     }
+
+    @Test void busyServerIsRetriedThenReported() throws Exception {
+        HttpServer srv = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        final int[] n = {0};
+        srv.createContext("/once", ex -> {
+            boolean busy = n[0]++ == 0;
+            byte[] resp = (busy ? "slow down" : "val=ok").getBytes("UTF-8");
+            if (busy) ex.getResponseHeaders().add("Retry-After", "1");
+            ex.sendResponseHeaders(busy ? 429 : 200, resp.length);
+            try (OutputStream os = ex.getResponseBody()) { os.write(resp); }
+        });
+        srv.createContext("/always", ex -> {
+            ex.getResponseHeaders().add("Retry-After", "1");
+            ex.sendResponseHeaders(429, -1);
+            ex.close();
+        });
+        srv.start();
+        try {
+            String base = "http://127.0.0.1:" + srv.getAddress().getPort();
+            assertEquals("ok", Tr.translate("x", new Tr.Cfg(base + "/once?q={{text}}", "", "", "val=(\\S+)", "ja", false)));
+            assertEquals(2, n[0]);
+            IOException e = assertThrows(IOException.class, () -> Tr.translate("x", new Tr.Cfg(base + "/always?q={{text}}", "", "", "", "ja", false)));
+            assertTrue(e.getMessage().contains("429"));
+        } finally { srv.stop(0); }
+    }
 }

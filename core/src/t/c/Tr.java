@@ -134,7 +134,20 @@ public final class Tr {
         return o.toString();
     }
 
+    /** one request; a 429 waits for Retry-After (1 to 10 s) and tries twice more */
     public static String translate(String text, Cfg cfg) throws Exception {
+        for (int a = 0; ; a++) {
+            try { return once(text, cfg); }
+            catch (Busy b) {
+                if (a >= 2) throw new IOException("The translation service is rate limiting (HTTP 429). Try again in a minute.");
+                Thread.sleep(b.wait * 1000L);
+            }
+        }
+    }
+
+    static final class Busy extends IOException { final int wait; Busy(int w) { wait = Math.max(1, Math.min(10, w)); } }
+
+    static String once(String text, Cfg cfg) throws Exception {
         if (text == null || text.isEmpty()) return "";
         if (cfg.url.isEmpty()) throw new IOException("Translation URL is empty");
         String urlStr = apply(cfg.url, text, cfg.lang, true);
@@ -156,6 +169,12 @@ public final class Tr {
             try (OutputStream os = con.getOutputStream()) { os.write(payload); }
         }
         int code = con.getResponseCode();
+        if (code == 429) {
+            int w = 3;
+            try { w = Integer.parseInt(con.getHeaderField("Retry-After").trim()); } catch (Exception x) { }
+            con.disconnect();
+            throw new Busy(w);
+        }
         InputStream in = code >= 200 && code < 300 ? con.getInputStream() : con.getErrorStream();
         String resp = in == null ? "" : new String(Util.readAll(in), "UTF-8");
         con.disconnect();
@@ -164,6 +183,17 @@ public final class Tr {
             throw new IOException("HTTP " + code + (snippet.isEmpty() ? "" : ": " + snippet));
         }
         return extract(resp, cfg.regex, cfg.jsonUnescape);
+    }
+
+    static void batch(String[] texts, List<Integer> idx, int s, int e, Cfg cfg) throws Exception {
+        StringBuilder b = new StringBuilder();
+        for (int k = s; k < e; k++) b.append(k > s ? "\n" : "").append(texts[idx.get(k)]);
+        String[] parts = translate(b.toString(), cfg).split("\n", -1);
+        if (parts.length == e - s) { for (int k = s; k < e; k++) texts[idx.get(k)] = parts[k - s]; return; }
+        if (e - s == 1) { texts[idx.get(s)] = String.join(" ", parts).trim(); return; }
+        int m = (s + e) / 2;
+        batch(texts, idx, s, m, cfg);
+        batch(texts, idx, m, e, cfg);
     }
 
     /** Translate gemtext while leaving ``` code blocks and => link targets untouched. */
@@ -199,25 +229,13 @@ public final class Tr {
             }
             if (!texts[i].isEmpty()) idx.add(i);
         }
-        // Batch lines separated by '\n' up to ~1800 chars; fall back per-line if line counts differ
-        for (int s = 0; s < idx.size(); ) {
-            int e = s, len = 0;
-            StringBuilder batch = new StringBuilder();
-            while (e < idx.size() && (e == s || len + 1 + texts[idx.get(e)].length() <= 1800)) {
-                String t = texts[idx.get(e)];
-                if (e > s) { batch.append('\n'); len++; }
-                batch.append(t);
-                len += t.length();
-                e++;
-            }
-            String out = translate(batch.toString(), cfg);
-            String[] parts = out.split("\n", -1);
-            if (parts.length == e - s) {
-                for (int k = s; k < e; k++) texts[idx.get(k)] = parts[k - s];
-            } else {
-                for (int k = s; k < e; k++) texts[idx.get(k)] = translate(texts[idx.get(k)], cfg);
-            }
-            s = e;
+        // lines go out joined by '\n' in batches of up to ~4000 chars; a batch that comes back with another
+        // number of lines is split in half and sent again (not line by line, which runs into rate limits)
+        for (int st = 0; st < idx.size(); ) {
+            int e = st, len = 0;
+            while (e < idx.size() && (e == st || len + 1 + texts[idx.get(e)].length() <= 4000)) len += 1 + texts[idx.get(e++)].length();
+            batch(texts, idx, st, e, cfg);
+            st = e;
         }
         StringBuilder res = new StringBuilder(gmi.length() + 64);
         for (int i = 0; i < lines.length; i++) {
