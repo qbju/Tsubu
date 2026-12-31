@@ -259,6 +259,7 @@ public abstract class Net<D> implements X509TrustManager {
         int pe = rest.length();
         for (int i = 0; i < rest.length(); i++) { char c = rest.charAt(i); if (c == '/' || c == '?' || c == '#') { pe = i; break; } }
         String hp = rest.substring(0, pe), path = rest.substring(pe);
+        hp = hp.substring(hp.lastIndexOf('@') + 1);
         int h = path.indexOf('#');
         if (h >= 0) path = path.substring(0, h);
         String host = hp;
@@ -270,16 +271,18 @@ public abstract class Net<D> implements X509TrustManager {
         }
         if (sch.equals("misfin")) return misfin(u);
         if (sch.equals("guppy")) return guppy(u, redirs, fin);
-        int port = sch.equals("gemini") || sch.equals("titan") ? 1965 : sch.equals("scroll") ? 5699 : sch.equals("gopher") ? 70 : sch.equals("spartan") ? 300 : sch.equals("nex") ? 1900 : sch.equals("finger") ? 79 : sch.equals("text") ? 1961 : sch.equals("kepler") ? 2009 : sch.equals("keplers") ? 10009 : sch.equals("dict") ? 2628 : sch.equals("nntp") || sch.equals("news") ? 119 : sch.equals("nntps") || sch.equals("snews") ? 563 : -1;
+        // default ports; gemini, titan and scroll come first and the line protocols last (positions are used below)
+        String P = " gemini:1965 titan:1965 scroll:5699 gopher:70 spartan:300 nex:1900 finger:79 text:1961 kepler:2009 keplers:10009 dict:2628 nntp:119 news:119 nntps:563 snews:563 ";
+        int pk = P.indexOf(" " + sch + ":"), port = pk < 0 ? -1 : Integer.parseInt(P.substring(pk + sch.length() + 2, P.indexOf(' ', pk + 1)));
         if (port < 0) { external(u); return null; }
         int c = hp.lastIndexOf(':');
         if (c > hp.lastIndexOf(']')) { port = Integer.parseInt(hp.substring(c + 1)); host = hp.substring(0, c); }
         if (host.startsWith("[")) host = host.substring(1, host.length() - 1);
         Socket so = open(host, port, 15000, 30000);
         try {
-            if (sch.equals("gemini") || sch.equals("titan") || sch.equals("scroll") || sch.startsWith("kepler")) return gemini(so, host, port, u, redirs, fin, up);
-            if (sch.equals("dict") || sch.equals("nntp") || sch.equals("news") || sch.equals("nntps") || sch.equals("snews")) {
-                if (sch.equals("nntps") || sch.equals("snews")) so = ssl(so, host, port);
+            if (pk < 30 || sch.startsWith("kepler")) return gemini(so, host, port, u, redirs, fin, up);
+            if (pk > 100) { // dict, nntp, news, nntps, snews: their place in P
+                if (pk > 135) so = ssl(so, host, port);
                 int qi = path.indexOf('?');
                 String pp = qi < 0 ? path : path.substring(0, qi), q = qi < 0 ? null : path.substring(qi + 1);
                 String base = sch + "://" + hp + "/";
@@ -330,13 +333,17 @@ public abstract class Net<D> implements X509TrustManager {
                 byte[] data = q < 0 ? new byte[0] : dec(path.substring(q + 1)).getBytes("UTF-8");
                 String p = q < 0 ? path : path.substring(0, q);
                 if (p.length() == 0) p = "/";
+                StringBuilder pe2 = new StringBuilder();
+                for (byte x : p.getBytes("UTF-8")) pe2.append(x > 32 ? String.valueOf((char) x) : "%" + Integer.toHexString(256 + (x & 255)).substring(1).toUpperCase());
+                p = pe2.toString();
                 if (q < 0 && INP.containsKey(u)) { so.close(); ask(INP.get(u), u, false, true); return null; }
-                put(o, IDN.toASCII(host) + " " + p + " " + data.length);
+                put(o, (host.indexOf(':') >= 0 ? "[" + host + "]" : IDN.toASCII(host)) + " " + p + " " + data.length);
                 o.write(data);
                 String hd = line(in);
                 char st = hd.length() > 0 ? hd.charAt(0) : '?';
                 String meta = hd.length() > 2 ? hd.substring(2) : "";
-                if (st == '3') { so.close(); return redirect(u, meta, redirs, fin); }
+                // redirects stay on the same host: only an absolute path is allowed
+                if (st == '3') { so.close(); return meta.startsWith("/") && !meta.startsWith("//") ? redirect(u, meta, redirs, fin) : text("Spartan: redirect refused\n" + meta); }
                 if (st != '2') return text("Spartan " + hd);
                 byte[] sb = rd(so, in, meta, u, true);
                 if (sb.length == 0 && q < 0) { ask("Empty page. Send input?", u, false, true); return null; }
@@ -344,10 +351,13 @@ public abstract class Net<D> implements X509TrustManager {
             }
             if (sch.equals("nex")) {
                 String p = path.startsWith("/") ? path.substring(1) : path;
-                put(o, p);
-                String body = new String(rd(so, in, p.length() == 0 || p.endsWith("/") ? null : p.endsWith(".gmi") ? "text/gemini" : "text/plain", u, false), "UTF-8");
-                if (p.length() == 0 || p.endsWith("/")) return nexdir(body, u);
-                return p.endsWith(".gmi") ? gem(body, u, false, fin, null) : mono(body);
+                put(o, dec(p));
+                // a directory is plain text whose "=> " lines are links; any other document is typed by its extension
+                boolean dir = p.length() == 0 || p.endsWith("/");
+                String x = p.substring(p.lastIndexOf('/') + 1), m = x.indexOf('.') < 0 ? "text/plain" : x.matches(".*\\.(gmi|gemini)") ? "text/gemini" : URLConnection.guessContentTypeFromName(x);
+                if (m == null) m = "application/octet-stream";
+                byte[] nb = rd(so, in, dir ? null : m, u, false);
+                return dir ? nexdir(new String(nb, "UTF-8"), u) : body(nb, m, u, false, fin, null);
             }
             // finger
             String user = dec(path.startsWith("/") ? path.substring(1) : path);
@@ -441,6 +451,10 @@ public abstract class Net<D> implements X509TrustManager {
         } finally { so.close(); }
     }
 
+    /** Scroll language and view lists of the current request */
+    String lv;
+
+
     D gemini(Socket raw, String host, int port, String u, int redirs, String[] fin, byte[] up) throws Exception {
         // Kepler: Gemini plus "last_cached language" in the request and "length updated expires mime" on 2x; kepler:// is plain TCP
         boolean sc = u.startsWith("scroll:"), kp = u.startsWith("kepler");
@@ -448,7 +462,15 @@ public abstract class Net<D> implements X509TrustManager {
         if (u.startsWith("kepler:")) so = raw;
         else try { so = ssl(raw, host, port); } catch (Exception e) { return changed(e, u); }
         OutputStream o = so.getOutputStream();
-        put(o, sc ? u + " ja,en\t" : kp ? u + " 0 ja,en" : u);
+        if (sc) {
+            // ;lang= ;view= are hints for the client: strip them, put them first in the lists (kept across a redirect)
+            int q = u.indexOf('?');
+            String a = q < 0 ? u : u.substring(0, q), lg = a.replaceFirst(".*?;lang=([^;/]*).*|.*", "$1"), vw = a.replaceFirst(".*?;view=([^;/]*).*|.*", "$1");
+            if (redirs == 0 || lv == null) lv = "ja,en\t";
+            if (vw.length() > 0) lv = lv.replaceFirst("\t", "\t" + dec(vw) + (lv.endsWith("\t") ? "" : ","));
+            if (lg.length() > 0) lv = dec(lg) + "," + lv;
+            put(o, a.replaceAll(";[^/]*", "") + (q < 0 ? "" : u.substring(q)) + " " + lv);
+        } else put(o, kp ? u + " 0 ja,en" : u);
         if (up != null) o.write(up);
         o.flush();
         InputStream in = so.getInputStream();
@@ -457,9 +479,37 @@ public abstract class Net<D> implements X509TrustManager {
         String meta = hd.length() > 3 ? hd.substring(3).trim() : "";
         if (st == '6' && key("id:" + host) == null) { so.close(); newId(host, u, meta); return null; }
         if (st == '1') { so.close(); ask(meta, u, hd.startsWith("11"), true); return null; }
-        if (st == '3') { so.close(); return redirect(u, meta, redirs, fin); }
+        if (st == '3') {
+            so.close();
+            if (sc) {
+                // Scroll: one hop, same host, never the same address, query dropped; another scheme only if the user taps it
+                String nu = res(u, meta).replaceFirst("\\?.*", ""), why = redirs > 0 ? "hops" : !host(nu).equalsIgnoreCase(host) ? "host" : nu.replaceAll(";[^/]*", "").equals(u.replaceAll(";[^/]*", "")) ? "loop" : null;
+                if (why != null) return text("Scroll: redirect refused (" + why + ")\n" + nu);
+                if (!nu.startsWith("scroll:")) return gem("# Redirect to another protocol\n\n=> " + nu + "\n", u, false, null, null);
+                meta = nu;
+            }
+            return redirect(u, meta, redirs, fin);
+        }
         if (st != '2') return text("Gemini " + hd);
-        if (sc) { line(in); line(in); line(in); if (meta.startsWith("text/scroll")) meta = "text/gemini"; }
+        if (sc) {
+            line(in); line(in); line(in);
+            // servers also send the LanguageViews line ("en(text/scrollmenu)") on plain requests: skip it
+            PushbackInputStream pb = new PushbackInputStream(in, 1024);
+            byte[] x = new byte[1024];
+            int n = 0, c;
+            while (n < 1024 && (c = pb.read()) >= 0) { x[n++] = (byte) c; if (c == '\n') break; }
+            String f = new String(x, 0, n, "UTF-8").trim();
+            if (!(f.length() == 0 || f.matches("[A-Za-z][\\w-]*\\(.*"))) pb.unread(x, 0, n);
+            in = pb;
+            String m = low(meta);
+            if (m.startsWith("text/scroll") || m.indexOf("scrolldoc") >= 0) {
+                byte[] b = readAll(in);
+                String t = new String(b, "UTF-8");
+                boolean[] bad = {false};
+                t = m.startsWith("text/scrollmenu") ? smenu(t, u) : m.startsWith("text/scroll") ? stext(t, u, null) : sdoc(b, u, bad);
+                return bad[0] ? text("Broken Scrolldoc: " + t) : gem(t, u, true, fin, null);
+            }
+        }
         if (kp) { String m = ""; for (String w : meta.split(" ")) if (w.indexOf('/') > 0) m = w; meta = m; }
         byte[] b = rd(so, in, meta.length() == 0 ? "text/gemini" : meta, u, sc);
         so.close();

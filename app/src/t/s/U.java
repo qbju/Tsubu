@@ -140,7 +140,7 @@ abstract class U extends R {
         final T t = cur;
         new Thread() { public void run() {
             CharSequence p = null;
-            try { byte[] b = raw(l.url); if (b != null) p = pic(b); } catch (Throwable e) { }
+            try { byte[] b = raw(l.url); if (b != null) p = pic(b, tw); } catch (Throwable e) { }
             final CharSequence pp = p;
             runOnUiThread(new Runnable() { public void run() {
                 if (!(t.body instanceof SpannableStringBuilder)) return;

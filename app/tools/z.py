@@ -1,9 +1,21 @@
 # Repack an APK: zopfli-deflate everything except resources.arsc (stored, 4-byte aligned).
 # usage: python3 z.py in.apk out.apk
-import sys, struct, zipfile, zlib, zopfli.zlib as zz
+import sys, struct, zipfile, zlib, hashlib, zopfli.zlib as zz
+
+def unmark(d):
+    # R8 writes its build marker ("~~R8{...}") into classes.dex; nothing reads it at run time.
+    # Fill it with "~" (same length, still sorts last) and fix the dex checksum and signature.
+    i = d.find(b'~~R8{')
+    if i < 0: return d
+    e = d.index(b'\0', i)
+    d = bytearray(d); d[i:e] = b'~' * (e - i)
+    d[12:32] = hashlib.sha1(d[32:]).digest(); d[8:12] = struct.pack('<I', zlib.adler32(bytes(d[12:])) & 0xffffffff)
+    return bytes(d)
 src = zipfile.ZipFile(sys.argv[1]); out = bytearray(); cd = bytearray(); n = 0
 for i in src.infolist():
-    data = src.read(i); crc = zlib.crc32(data) & 0xffffffff; name = i.filename.encode()
+    data = src.read(i)
+    if i.filename == 'classes.dex': data = unmark(data)
+    crc = zlib.crc32(data) & 0xffffffff; name = i.filename.encode()
     if i.filename == 'resources.arsc' or i.compress_type == 0:
         meth, comp = 0, data
     else:

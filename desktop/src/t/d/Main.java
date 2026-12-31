@@ -612,7 +612,9 @@ public class Main extends Net<String> {
     // ---- inline images ----
     boolean inlineImg(String u) { return (isImg(u) && !u.startsWith("http")) || gimg(u); }
 
-    String imgTag(byte[] b) {
+    String imgTag(byte[] b) { return imgTag(b, 760); }
+
+    String imgTag(byte[] b, int mw) {
         try {
             try (javax.imageio.stream.ImageInputStream is = javax.imageio.ImageIO.createImageInputStream(new ByteArrayInputStream(b))) {
                 Iterator<javax.imageio.ImageReader> rs = javax.imageio.ImageIO.getImageReaders(is);
@@ -629,7 +631,7 @@ public class Main extends Net<String> {
             tf.deleteOnExit();
             try (OutputStream o = new FileOutputStream(tf)) { o.write(b); }
             int w = im.getWidth(), h = im.getHeight();
-            if (w > 760) { h = h * 760 / w; w = 760; }
+            if (w > mw) { h = h * mw / w; w = mw; }
             return "<img src='" + tf.toURI() + "' width='" + w + "' height='" + h + "'>";
         } catch (Throwable e) { return null; }
     }
@@ -803,6 +805,14 @@ public class Main extends Net<String> {
         for (String l : s.replace("\r", "").split("\n", -1)) {
             if (l.startsWith("```")) { o.append(pre ? "</pre>" : "<pre>"); pre = !pre; continue; }
             if (pre) { o.append(ansi(l)).append('\n'); continue; }
+            if (l.startsWith("\uE004")) {
+                // a picture inside a Scrolldoc, at most a third of the page
+                int k = l.indexOf(' ');
+                byte[] b = PKG.get(k < 0 ? l.substring(1) : l.substring(1, k));
+                String tg = b == null ? null : imgTag(b, 250);
+                o.append("<p>").append(tg != null ? tg : esc(k < 0 ? "" : l.substring(k + 1))).append("</p>");
+                continue;
+            }
             if (l.startsWith("=>") || (spartan && l.startsWith("=:"))) {
                 String r = l.substring(2).trim();
                 int sp = 0;
@@ -821,13 +831,26 @@ public class Main extends Net<String> {
                 if (fin != null && fin[1] == null) fin[1] = tt;
                 o.append("<h1" + h1 + ">").append(esc(tt)).append("</h1>");
             }
-            else if (l.startsWith("* ")) o.append("<p" + st(gs, "*") + ">\u2022 ").append(esc(l.substring(2))).append("</p>");
-            else if (l.startsWith(">")) o.append("<p" + st(gs, ">") + "><i>").append(esc(l.substring(1).trim())).append("</i></p>");
+            else if (l.startsWith("* ")) o.append("<p" + st(gs, "*") + ">\u2022 ").append(il(esc(l.substring(2)))).append("</p>");
+            else if (l.startsWith(">")) o.append("<p" + st(gs, ">") + "><i>").append(il(esc(l.substring(1).trim()))).append("</i></p>");
             else if (l.trim().length() == 0) o.append("<br>");
-            else o.append("<p" + st(gs, "") + ">").append(esc(l)).append("</p>");
+            else o.append("<p" + st(gs, "") + ">").append(il(esc(l))).append("</p>");
         }
         if (pre) o.append("</pre>");
         return page(o.toString(), gs);
+    }
+
+    /** Scrolltext strong / emphasis / code toggles (\uE001-3) as HTML */
+    static String il(String s) {
+        StringBuilder o = new StringBuilder();
+        boolean[] on = new boolean[3];
+        String[] t = {"b", "i", "code"};
+        for (char c : s.toCharArray()) {
+            int k = c - 0xE001;
+            if (k >= 0 && k < 3) { o.append(on[k] ? "</" : "<").append(t[k]).append('>'); on[k] = !on[k]; }
+            else o.append(c);
+        }
+        return o.toString();
     }
 
     // ---- Net: what the window provides ----
@@ -866,7 +889,7 @@ public class Main extends Net<String> {
     protected String nexdir(String s, String base) {
         StringBuilder o = new StringBuilder();
         for (String l : s.replace("\r", "").split("\n", -1)) {
-            if (l.startsWith("=>")) {
+            if (l.startsWith("=> ")) {
                 String r = l.substring(2).trim();
                 int sp = 0;
                 while (sp < r.length() && !Character.isWhitespace(r.charAt(sp))) sp++;

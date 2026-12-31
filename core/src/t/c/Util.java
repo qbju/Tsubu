@@ -207,4 +207,123 @@ public final class Util {
     }
 
     public static final java.util.HashMap<String, String> INP = new java.util.HashMap<>();
+
+    // ---- Scroll formats (scrollprotocol.us.to spec, 2026-12) become gemtext for the renderers ----
+    // \uE001 strong, \uE002 emphasis, \uE003 code: toggles the renderers turn into styles; \uE004<key> alt = picture from PKG.
+    // A line starting with Z (zero-width space) is plain text to the gemtext renderers.
+    /** pictures of the last Scrolldoc, by url#name */
+    public static final java.util.HashMap<String, byte[]> PKG = new java.util.HashMap<>();
+    static final String Z = "\u200B";
+
+    static boolean ws(int c) { return c < 0 || c == 0x200B || Character.isWhitespace(c); }
+    static boolean pun(int c) { return !ws(c) && !Character.isLetterOrDigit(c); }
+
+    /** inline * _ ` toggles of one line; they close at the line end */
+    public static String inl(String s) {
+        StringBuilder o = new StringBuilder();
+        boolean[] on = new boolean[3];
+        int n = s.length();
+        for (int i = 0; i < n; i++) {
+            char c = s.charAt(i);
+            int k = "*_`".indexOf(c), p = i > 0 ? s.charAt(i - 1) : -1, q = i + 1 < n ? s.charAt(i + 1) : -1;
+            if (c == '\\' && "*_`".indexOf(q) >= 0) { c = (char) q; i++; }
+            else if (k >= 0 && (k == 2 || !on[2]) && !(pun(p) && pun(q)) && (on[k] ? !ws(p) && p != c : !ws(q) && q != c)) { on[k] = !on[k]; c = (char) (0xE001 + k); }
+            o.append(c);
+        }
+        for (int k = 0; k < 3; k++) if (on[k]) o.append((char) (0xE001 + k));
+        return o.toString();
+    }
+
+    /** Scrolltext (index.scroll, or an old text/scroll page) to gemtext. pk: the archive's files, or null */
+    public static String stext(String s, String u, java.util.Map<String, byte[]> pk) {
+        StringBuilder o = new StringBuilder();
+        boolean code = false;
+        for (String l : s.split("\n")) {
+            l = l.replace("\r", "");
+            String t = l.replaceFirst("^[>\\s]+", "");
+            int d = l.length() - t.length();
+            if (code) { if (l.equals("```")) code = false; else if (l.startsWith("```")) l = Z + l; }
+            else if (l.startsWith("```")) code = true;
+            else if (l.matches("\\\\[*#>=`-].*")) l = Z + l.substring(1);
+            else if (l.startsWith("#:")) l = Z + "\uE002" + l.substring(2).trim() + "\uE002";
+            else if (l.startsWith("#")) l = l.replaceFirst("^(#{1,3})#*\\s*", "$1 ");
+            else if (l.trim().equals("---")) l = Z + "\u2014\u2014\u2014";
+            else if (l.startsWith(">")) { String q = l.substring(0, d).replaceAll("\\s", "").substring(1).replace('>', '\u203a'); l = "> " + q + (q.length() > 0 ? " " : "") + inl(t); }
+            else if (l.matches("\\*{1,4} .*")) {
+                d = l.indexOf(' ');
+                t = l.substring(d + 1);
+                boolean num = t.matches("(\\d+|[a-zA-Z])\\. .*");
+                l = d == 1 && !num ? "* " + inl(t) : Z + "\u2003\u2003\u2003".substring(0, d - 1) + (num ? "" : "\u25e6 ") + inl(t);
+            } else if (l.startsWith("=>") || l.startsWith("=:")) {
+                boolean pic = l.matches("=>[<>].*");
+                String r = l.substring(pic ? 3 : 2).trim(), url = r.split("\\s", 2)[0], lab = r.substring(url.length()).trim();
+                if (lab.length() == 0) lab = url;
+                byte[] b;
+                if (pk == null || url.matches("[a-z][a-z0-9+.-]*:.*|\\.\\.?/.*")) l = l.substring(0, 2) + " " + res(u, url) + " " + lab;
+                else if (url.matches("[^/\\\\]+") && (b = pk.get(url)) != null && isImg(url)) { PKG.put(u + "#" + url, b); l = "\uE004" + u + "#" + url + " " + lab; }
+                else l = Z + "\u25a1 " + lab + " (" + url + ")";
+            } else l = inl(l);
+            o.append(l).append('\n');
+        }
+        return o.toString();
+    }
+
+    /** split a Scrollmenu link's fields on unescaped | */
+    static java.util.List<String> fields(String r) {
+        java.util.ArrayList<String> f = new java.util.ArrayList<>();
+        for (String x : r.split("(?<!\\\\)\\|", -1)) f.add(x.replace("\\|", "|").trim());
+        return f;
+    }
+
+    /** text/scrollmenu to gemtext: title, groups, links with their fields as a quiet line, descriptions */
+    public static String smenu(String s, String u) {
+        StringBuilder o = new StringBuilder();
+        String[] cols = {};
+        for (String l : s.split("\n")) {
+            l = l.replace("\r", "");
+            if (l.startsWith("::")) { cols = l.substring(2).split("\\|"); continue; }
+            if (l.startsWith("##")) cols = new String[0];
+            else if (l.startsWith("#")) { }
+            else if (l.startsWith("=>") || l.startsWith("=:")) {
+                String r = l.substring(2).trim(), url = r.split("\\s", 2)[0], m = "", dt = "";
+                java.util.List<String> f = fields(r.substring(url.length()));
+                int nc = cols.length;
+                l = l.substring(0, 2) + " " + res(u, url) + " " + (f.get(0).length() > 0 ? f.get(0) : url);
+                for (int i = 1; i < f.size() && i <= nc + 2; i++) {
+                    String v = f.get(i);
+                    if (v.length() == 0) continue;
+                    if (i > nc) dt = " \u00b7 " + v.replaceFirst(".*?(\\d{4}-\\d\\d-\\d\\d).*", "$1");
+                    else m += " \u00b7 " + cols[i - 1].trim().replaceAll("\\s+\\S+$|\"", "") + ": " + v;
+                }
+                m += dt;
+                if (m.length() > 0) l += "\n" + Z + "\uE002" + m.substring(3) + "\uE002";
+            } else if (o.length() == 0) continue;
+            else if (l.trim().length() > 0) l = Z + l;
+            o.append(l).append('\n');
+        }
+        return o.toString();
+    }
+
+    /** a Scrolldoc: flat STORE-only ZIP with one root index.scroll. Its gemtext, or (bad[0]) the entry that breaks the rules */
+    public static String sdoc(byte[] z, String u, boolean[] bad) throws Exception {
+        java.util.HashMap<String, byte[]> pk = new java.util.HashMap<>();
+        String n = "index.scroll";
+        for (int i = 0; i + 30 <= z.length && le(z, i, 4) == 0x04034b50; ) {
+            int sz = le(z, i + 18, 4), nl = le(z, i + 26, 2), e = i + 30 + nl + le(z, i + 28, 2);
+            n = new String(z, i + 30, nl, "UTF-8");
+            if (le(z, i + 8, 2) != 0 || (le(z, i + 6, 2) & 8) != 0 || n.matches(".*[/\\\\].*|(?!index\\.scroll$).*\\.scroll") || pk.containsKey(n) || e + sz > z.length) { bad[0] = true; return n; }
+            pk.put(n, java.util.Arrays.copyOfRange(z, e, e + sz));
+            i = e + sz;
+        }
+        byte[] x = pk.get("index.scroll");
+        if (bad[0] = x == null) return "index.scroll";
+        PKG.clear();
+        return stext(new String(x, "UTF-8"), u, pk);
+    }
+
+    static int le(byte[] b, int i, int n) {
+        int v = 0;
+        while (n-- > 0) v = v << 8 | b[i + n] & 255;
+        return v;
+    }
 }

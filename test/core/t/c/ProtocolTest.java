@@ -96,7 +96,7 @@ class ProtocolTest {
 
     @Test void scroll() throws Exception {
         try (Fake f = Fake.tlsReply("a", "20 text/scroll\r\nAuthor\r\n2026-01-01\r\n2026-01-02\r\n# S\n")) {
-            assertEquals("BODY[text/gemini]:# S\n", net.get(at("scroll", f, "/")));
+            assertEquals("GEM:# S\n", net.get(at("scroll", f, "/")));
             assertEquals(at("scroll", f, "/") + " ja,en\t", f.next());
             assertTrue(net.lastSpartan);
         }
@@ -216,9 +216,9 @@ class ProtocolTest {
         try (Fake f = Fake.reply("=> a.txt\n")) {
             assertEquals("DIR:=> a.txt\n", net.get(at("nex", f, "/")));
             assertEquals("", f.next());
-            assertEquals("MONO:=> a.txt\n", net.get(at("nex", f, "/a.txt")));
+            assertEquals("BODY[text/plain]:=> a.txt\n", net.get(at("nex", f, "/a.txt")));
             assertEquals("a.txt", f.next());
-            assertEquals("GEM:=> a.txt\n", net.get(at("nex", f, "/a.gmi")));
+            assertEquals("BODY[text/gemini]:=> a.txt\n", net.get(at("nex", f, "/a.gmi")));
         }
     }
 

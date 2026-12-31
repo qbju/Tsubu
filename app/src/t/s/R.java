@@ -56,18 +56,18 @@ import javax.net.ssl.X509TrustManager;
 abstract class R extends N {
 
     // ---- images ----
-    CharSequence pic(byte[] b) {
+    CharSequence pic(byte[] b, int mw) {
         android.graphics.BitmapFactory.Options o = new android.graphics.BitmapFactory.Options();
         o.inJustDecodeBounds = true;
         android.graphics.BitmapFactory.decodeByteArray(b, 0, b.length, o);
         int s = 1;
-        while (o.outWidth / (s * 2) >= tw || (long) (o.outWidth / s) * (o.outHeight / s) > 8000000) s *= 2;
+        while (o.outWidth / (s * 2) >= mw || (long) (o.outWidth / s) * (o.outHeight / s) > 8000000) s *= 2;
         o.inJustDecodeBounds = false;
         o.inSampleSize = s;
         android.graphics.Bitmap bm = android.graphics.BitmapFactory.decodeByteArray(b, 0, b.length, o);
         if (bm == null) return null;
         android.graphics.drawable.BitmapDrawable d = new android.graphics.drawable.BitmapDrawable(getResources(), bm);
-        int w = Math.min(tw, bm.getWidth() * dp), h = bm.getHeight() * w / Math.max(1, bm.getWidth());
+        int w = Math.min(mw, bm.getWidth() * dp), h = bm.getHeight() * w / Math.max(1, bm.getWidth());
         d.setBounds(0, 0, w, h);
         SpannableStringBuilder sb = new SpannableStringBuilder("\uFFFC");
         span(sb, new android.text.style.ImageSpan(d), 0);
@@ -129,7 +129,7 @@ abstract class R extends N {
         if (i >= 0) { cs = m.substring(i + 8).split(";")[0].trim(); }
         if (m.startsWith("text/gemini")) return gem(new String(b, cs), u, spartan, fin, gs);
         if (m.startsWith("text/")) return mono(new String(b, cs));
-        if (m.startsWith("image/")) { CharSequence p = pic(b); if (p != null) return p; }
+        if (m.startsWith("image/")) { CharSequence p = pic(b, tw); if (p != null) return p; }
         for (byte x : b) if (x == 0) return "(" + mime + ", " + b.length + " bytes — ⋯ > Save page to file)";
         return mono(new String(b, cs));
     }
@@ -224,7 +224,13 @@ abstract class R extends N {
             int st = sb.length();
             String tg = "";
             if (pre) sb.append(l);
-            else if (l.startsWith("=>") || (spartan && l.startsWith("=:"))) {
+            else if (l.startsWith("\uE004")) {
+                // a picture inside a Scrolldoc: at most a third of the text width
+                int k = l.indexOf(' ');
+                byte[] b = PKG.get(k < 0 ? l.substring(1) : l.substring(1, k));
+                CharSequence p = b == null ? null : pic(b, tw / 3);
+                sb.append(p != null ? p : k < 0 ? "" : l.substring(k + 1));
+            } else if (l.startsWith("=>") || (spartan && l.startsWith("=:"))) {
                 String r = l.substring(2).trim();
                 int sp = 0;
                 while (sp < r.length() && !Character.isWhitespace(r.charAt(sp))) sp++;
@@ -245,11 +251,25 @@ abstract class R extends N {
             } else if (l.startsWith("* ")) { sb.append("• ").append(l.substring(2)); tg = "*"; }
             else if (l.startsWith(">")) { tg = ">"; sb.append(l.substring(1).trim()); span(sb, new QuoteSpan(ac), st); span(sb, new StyleSpan(Typeface.ITALIC), st); }
             else sb.append(l);
+            if (!pre) mk(sb, st);
             sb.append('\n');
             if (!pre) sty(sb, st, tg, gs);
         }
         if (pre) pre(sb, ps, gs);
         return sb;
+    }
+
+    /** Scrolltext strong / emphasis / code toggles (\uE001-3) become styles */
+    static void mk(SpannableStringBuilder sb, int st) {
+        int[] o = {-1, -1, -1};
+        for (int i = st; i < sb.length(); i++) {
+            int k = sb.charAt(i) - 0xE001;
+            if (k < 0 || k > 2) continue;
+            sb.delete(i, i + 1);
+            if (o[k] < 0) o[k] = i;
+            else { sb.setSpan(k == 2 ? new TypefaceSpan("monospace") : new StyleSpan(k + 1), o[k], i, 33); o[k] = -1; }
+            i--;
+        }
     }
 
     void pre(SpannableStringBuilder sb, int ps, java.util.HashMap<String, String> gs) {
