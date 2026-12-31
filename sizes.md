@@ -27,3 +27,4 @@
 | 2026-12-31 | 0.39 (vc39) | 50645 | v0.39: Scroll formats per the 2026-12 spec, Spartan and Nex fixes, smaller dex |
 | 2026-12-31 | 0.40 (vc40) | 50996 | v0.40: no #fragment or user@ in Gemini-family requests, 1024-byte Gemini limit, Spartan file upload |
 | 2026-12-31 | 0.41 (vc41) | 51080 | v0.41: Scroll and Kepler ask for the device's language, then English (was fixed ja,en) |
+| 2026-12-31 | 0.42 (vc42) | 47626 | v0.42: tsubu+ (Usenet, no size goal) beside tsubu; Usenet leaves the plain Android app |
