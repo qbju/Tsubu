@@ -10,6 +10,7 @@ Gemini のカプセル、Gopher、Spartan、Nex、Scroll などをひとつの�
 
 - **Android 7.0 以上**: https://tsubu.surge.sh（または GitHub の最新リリース）から APK を落としてインストール。
 - **Linux・Windows・macOS**: `tsubu-desktop.jar` を落として `java -jar tsubu-desktop.jar`（Java 11 以上）。機能は Android 版と同じ。
+- **Gemini**: 同じファイルを `gemini://qbju.srht.site/tsubu/` にも置いてるので、スモールネットの中からも入手できます。
 
 ## まずはここから
 

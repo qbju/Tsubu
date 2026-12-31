@@ -10,6 +10,7 @@ Open Gemini capsules, Gopher holes, Spartan, Nex, Scroll and more from one addre
 
 - **Android 7.0 or newer**: download the APK from https://tsubu.surge.sh (or the latest GitHub release) and install it.
 - **Linux, Windows, macOS**: download `tsubu-desktop.jar` and run `java -jar tsubu-desktop.jar` (Java 11 or newer). Same features as the Android app.
+- **Gemini**: the same downloads are on `gemini://qbju.srht.site/tsubu/`, so you can get tsubu from inside the smolnet.
 
 ## Where to start
 
