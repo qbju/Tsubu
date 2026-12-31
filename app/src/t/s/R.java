@@ -86,12 +86,10 @@ abstract class R extends N {
                 if (b == null) continue;
                 for (String x : new String(b, "UTF-8").split("\n")) {
                     if (!x.startsWith("=>")) continue;
-                    String r = x.substring(2).trim();
-                    int sp = 0;
-                    while (sp < r.length() && !Character.isWhitespace(r.charAt(sp))) sp++;
-                    String lab = r.substring(sp).trim();
+                    String[] k = lk(x, 2);
+                    String lab = k[1];
                     if (lab.length() >= 10 && lab.substring(0, 10).matches("\\d{4}-\\d{2}-\\d{2}"))
-                        e.add(lab.substring(0, 10) + "\t" + res(u, r.substring(0, sp)) + "\t" + lab.substring(10).replaceFirst("^[\\s:\\-–—]+", "") + " · " + name);
+                        e.add(lab.substring(0, 10) + "\t" + res(u, k[0]) + "\t" + lab.substring(10).replaceFirst("^[\\s:\\-–—]+", "") + " · " + name);
                 }
             } catch (Exception x) { }
         }
@@ -231,10 +229,8 @@ abstract class R extends N {
                 CharSequence p = b == null ? null : pic(b, tw / 3);
                 sb.append(p != null ? p : k < 0 ? "" : l.substring(k + 1));
             } else if (l.startsWith("=>") || (spartan && l.startsWith("=:"))) {
-                String r = l.substring(2).trim();
-                int sp = 0;
-                while (sp < r.length() && !Character.isWhitespace(r.charAt(sp))) sp++;
-                String url = r.substring(0, sp), lab = r.substring(sp).trim();
+                String[] k = lk(l, 2);
+                String url = k[0], lab = k[1];
                 tg = "=>";
                 if (url.length() > 0 && l.charAt(1) == ':') INP.put(res(base, url), lab.length() > 0 ? lab : "Input");
                 if (url.length() > 0) link(sb, res(base, url), lab.length() > 0 ? lab : url, l.charAt(1) == ':' ? (lab.length() > 0 ? lab : "Input") : null);
@@ -304,10 +300,8 @@ abstract class R extends N {
         for (String l : s.split("\n", -1)) {
             if (l.endsWith("\r")) l = l.substring(0, l.length() - 1);
             if (l.startsWith("=> ")) {
-                String r = l.substring(3).trim();
-                int sp = 0;
-                while (sp < r.length() && !Character.isWhitespace(r.charAt(sp))) sp++;
-                String url = r.substring(0, sp), lab = r.substring(sp).trim();
+                String[] k = lk(l, 3);
+                String url = k[0], lab = k[1];
                 link(sb, res(base, url), lab.length() > 0 ? lab : url, null);
             } else sb.append(l);
             sb.append('\n');

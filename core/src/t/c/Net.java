@@ -92,6 +92,9 @@ public abstract class Net<D> implements X509TrustManager {
         return o.toByteArray();
     }
 
+    /** default ports; gemini, titan and scroll come first and the line protocols last (fetch uses the positions) */
+    static final String P = " gemini:1965 titan:1965 scroll:5699 gopher:70 spartan:300 nex:1900 finger:79 text:1961 kepler:2009 keplers:10009 dict:2628 nntp:119 news:119 nntps:563 snews:563 ";
+
     // ---- TOFU: accept here, pin checked after the handshake ----
     public void checkClientTrusted(X509Certificate[] c, String a) { }
     public void checkServerTrusted(X509Certificate[] c, String a) { }
@@ -229,6 +232,9 @@ public abstract class Net<D> implements X509TrustManager {
         } finally { ds.close(); }
     }
 
+    /** a redirect shown as a link instead of followed */
+    D nf(String why, String nu, String from) { return gem("# Redirect not followed\n\n" + why + "\n\n=> " + nu + "\n", from, false, null, null); }
+
     /** follow a server's redirect, but only to another smolnet address */
     D redirect(String from, String meta, int redirs, String[] fin) throws Exception {
         if (redirs >= 3) return text("Too many redirects");
@@ -239,7 +245,7 @@ public abstract class Net<D> implements X509TrustManager {
             return gem("# Redirect not followed\n\n" + (web ? "=> " + nu + "\n" : nu + "\n"), from, false, null, null);
         }
         // keplers -> plain kepler would leave TLS (Kepler spec 4.7)
-        if (from.startsWith("keplers:") && nu.startsWith("kepler:")) return gem("# Redirect not followed\n\nIt leaves TLS.\n\n=> " + nu + "\n", from, false, null, null);
+        if (from.startsWith("keplers:") && nu.startsWith("kepler:")) return nf("It leaves TLS.", nu, from);
         if (SECRET.contains(from)) SECRET.add(nu);
         fin[0] = nu;
         return fetch(nu, redirs + 1, fin);
@@ -271,8 +277,6 @@ public abstract class Net<D> implements X509TrustManager {
         }
         if (sch.equals("misfin")) return misfin(u);
         if (sch.equals("guppy")) return guppy(u, redirs, fin);
-        // default ports; gemini, titan and scroll come first and the line protocols last (positions are used below)
-        String P = " gemini:1965 titan:1965 scroll:5699 gopher:70 spartan:300 nex:1900 finger:79 text:1961 kepler:2009 keplers:10009 dict:2628 nntp:119 news:119 nntps:563 snews:563 ";
         int pk = P.indexOf(" " + sch + ":"), port = pk < 0 ? -1 : Integer.parseInt(P.substring(pk + sch.length() + 2, P.indexOf(' ', pk + 1)));
         if (port < 0) { external(u); return null; }
         int c = hp.lastIndexOf(':');
@@ -333,9 +337,7 @@ public abstract class Net<D> implements X509TrustManager {
                 byte[] data = q < 0 ? new byte[0] : dec(path.substring(q + 1)).getBytes("UTF-8");
                 String p = q < 0 ? path : path.substring(0, q);
                 if (p.length() == 0) p = "/";
-                StringBuilder pe2 = new StringBuilder();
-                for (byte x : p.getBytes("UTF-8")) pe2.append(x > 32 ? String.valueOf((char) x) : "%" + Integer.toHexString(256 + (x & 255)).substring(1).toUpperCase());
-                p = pe2.toString();
+                p = enc(dec(p)).replace("%2F", "/");
                 if (q < 0 && INP.containsKey(u)) { so.close(); ask(INP.get(u), u, false, true); return null; }
                 put(o, (host.indexOf(':') >= 0 ? "[" + host + "]" : IDN.toASCII(host)) + " " + p + " " + data.length);
                 o.write(data);
@@ -343,7 +345,7 @@ public abstract class Net<D> implements X509TrustManager {
                 char st = hd.length() > 0 ? hd.charAt(0) : '?';
                 String meta = hd.length() > 2 ? hd.substring(2) : "";
                 // redirects stay on the same host: only an absolute path is allowed
-                if (st == '3') { so.close(); return meta.startsWith("/") && !meta.startsWith("//") ? redirect(u, meta, redirs, fin) : text("Spartan: redirect refused\n" + meta); }
+                if (st == '3') { so.close(); return meta.startsWith("/") && !meta.startsWith("//") ? redirect(u, meta, redirs, fin) : nf("Other host", res(u, meta), u); }
                 if (st != '2') return text("Spartan " + hd);
                 byte[] sb = rd(so, in, meta, u, true);
                 if (sb.length == 0 && q < 0) { ask("Empty page. Send input?", u, false, true); return null; }
@@ -440,7 +442,7 @@ public abstract class Net<D> implements X509TrustManager {
             if (hd.startsWith("30")) {
                 String nu = res(u, meta);
                 // never drop from TLS to plain TCP on our own: show the link instead
-                if (tls && nu.startsWith("text:") && port(nu, 1961) != 1965) return gem("# Redirect not followed\n\nIt leaves TLS.\n\n=> " + nu + "\n", u, false, null, null);
+                if (tls && nu.startsWith("text:") && port(nu, 1961) != 1965) return nf("It leaves TLS.", nu, u);
                 return redirect(u, meta, redirs, fin);
             }
             if (!hd.startsWith("20")) return text("Text " + hd);
@@ -483,9 +485,9 @@ public abstract class Net<D> implements X509TrustManager {
             so.close();
             if (sc) {
                 // Scroll: one hop, same host, never the same address, query dropped; another scheme only if the user taps it
-                String nu = res(u, meta).replaceFirst("\\?.*", ""), why = redirs > 0 ? "hops" : !host(nu).equalsIgnoreCase(host) ? "host" : nu.replaceAll(";[^/]*", "").equals(u.replaceAll(";[^/]*", "")) ? "loop" : null;
-                if (why != null) return text("Scroll: redirect refused (" + why + ")\n" + nu);
-                if (!nu.startsWith("scroll:")) return gem("# Redirect to another protocol\n\n=> " + nu + "\n", u, false, null, null);
+                String nu = res(u, meta).replaceFirst("\\?.*", ""), why = redirs > 0 ? "2nd hop" : !host(nu).equalsIgnoreCase(host) ? "Other host" : nu.replaceAll(";[^/]*", "").equals(u.replaceAll(";[^/]*", "")) ? "Loop" : null;
+                if (why == null && !nu.startsWith("scroll:")) why = "Other protocol";
+                if (why != null) return nf(why, nu, u);
                 meta = nu;
             }
             return redirect(u, meta, redirs, fin);
@@ -494,19 +496,16 @@ public abstract class Net<D> implements X509TrustManager {
         if (sc) {
             line(in); line(in); line(in);
             // servers also send the LanguageViews line ("en(text/scrollmenu)") on plain requests: skip it
-            PushbackInputStream pb = new PushbackInputStream(in, 1024);
-            byte[] x = new byte[1024];
-            int n = 0, c;
-            while (n < 1024 && (c = pb.read()) >= 0) { x[n++] = (byte) c; if (c == '\n') break; }
-            String f = new String(x, 0, n, "UTF-8").trim();
-            if (!(f.length() == 0 || f.matches("[A-Za-z][\\w-]*\\(.*"))) pb.unread(x, 0, n);
-            in = pb;
+            in = new BufferedInputStream(in);
+            in.mark(1 << 23);
+            String f = line(in).trim();
+            if (!(f.length() == 0 || f.matches("[A-Za-z][\\w-]*\\(.*"))) in.reset();
             String m = low(meta);
             if (m.startsWith("text/scroll") || m.indexOf("scrolldoc") >= 0) {
                 byte[] b = readAll(in);
                 String t = new String(b, "UTF-8");
                 boolean[] bad = {false};
-                t = m.startsWith("text/scrollmenu") ? smenu(t, u) : m.startsWith("text/scroll") ? stext(t, u, null) : sdoc(b, u, bad);
+                t = m.startsWith("text/scroll") ? stext(t, u, null, m.startsWith("text/scrollm")) : sdoc(b, u, bad);
                 return bad[0] ? text("Broken Scrolldoc: " + t) : gem(t, u, true, fin, null);
             }
         }

@@ -29,7 +29,7 @@ class FormatTest {
 
     // ---- Scrolltext ----
     @Test void scrolltextLines() {
-        String g = Util.stext("# T\n#: sub\n## A\n#### Four\n##### Five\n---\n> q *s*\n>> deep\n* one\n** two\n* 1. first\n** a. inner\n```js\n*x*\n```\n\\* not a list\n\\=> no link\n=>scroll://h/x  X [Citation]\n=: ?q Ask\nplain _e_\n", "scroll://h/d/doc", null);
+        String g = Util.stext("# T\n#: sub\n## A\n#### Four\n##### Five\n---\n> q *s*\n>> deep\n* one\n** two\n* 1. first\n** a. inner\n```js\n*x*\n```\n\\* not a list\n\\=> no link\n=>scroll://h/x  X [Citation]\n=: ?q Ask\nplain _e_\n", "scroll://h/d/doc", null, false);
         String[] l = g.split("\n", -1);
         assertEquals("# T", l[0]);
         assertEquals(Z + I + "sub" + I, l[1]);
@@ -56,7 +56,7 @@ class FormatTest {
     // ---- Scrollmenu ----
     @Test void scrollmenuFields() {
         String m = "junk before the title\n# Menu\nAbout it.\n\n=: search/ Search\n## G\nGroup text\n:: \"Issues\" string | \"TPB\" number\n=> c/sw/ Star \\| Wars | 3 || 2026-01-14T00:00:00Z | Fri 2027-01-22 9:00 AM JST (UTC+09:00) | en(.pdf, text/gemini), es\nThe first.\n## H\n=> plain Plain | Wed 2026-12-16 5:43 PM JST (UTC+09:00) | | en(text/gemini)\n";
-        String g = Util.smenu(m, "scroll://h/m/");
+        String g = Util.stext(m, "scroll://h/m/", null, true);
         String[] l = g.split("\n", -1);
         assertEquals("# Menu", l[0]);
         assertEquals(Z + "About it.", l[1]);
@@ -146,17 +146,17 @@ class FormatTest {
             assertEquals("BODY[text/gemini]:ok\n", net.get(at("scroll", s, "/one;lang=fr")));
             s.next();
             assertEquals(at("scroll", s, "/two") + " fr,ja,en\t", s.next(), "query dropped, languages kept");
-            assertTrue(net.get(at("scroll", s, "/loop")).contains("(loop)"));
-            assertTrue(net.get(at("scroll", s, "/far")).contains("(host)"));
-            assertTrue(net.get(at("scroll", s, "/chain")).contains("(hops)"));
-            assertTrue(net.get(at("scroll", s, "/scheme")).startsWith("GEM:# Redirect to another protocol"), "another scheme waits for a tap");
+            assertTrue(net.get(at("scroll", s, "/loop")).contains("Loop"));
+            assertTrue(net.get(at("scroll", s, "/far")).contains("Other host"));
+            assertTrue(net.get(at("scroll", s, "/chain")).contains("2nd hop"));
+            assertTrue(net.get(at("scroll", s, "/scheme")).startsWith("GEM:# Redirect not followed\n\nOther protocol"), "another scheme waits for a tap");
         }
     }
 
     // ---- Spartan ----
     @Test void spartanRequestsAndRedirects() throws Exception {
         try (Fake f = Fake.reply("3 //evil.example/x\r\n")) {
-            assertTrue(net.get("spartan://anon@127.0.0.1:" + f.port + "/caf\u00e9 x.txt#frag").startsWith("TEXT:Spartan: redirect refused"));
+            assertTrue(net.get("spartan://anon@127.0.0.1:" + f.port + "/caf\u00e9 x.txt#frag").startsWith("GEM:# Redirect not followed\n\nOther host"));
             assertEquals("127.0.0.1 /caf%C3%A9%20x.txt 0", f.next(), "userinfo and fragment dropped, path %-encoded");
         }
         try (Fake f = Fake.reply("5 busy\r\n")) {
