@@ -101,7 +101,7 @@ jobs:
           printf 'Hello from pygopherd\r\n' > "$D/gopher/hello.txt"
 
           openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -nodes \
-            -keyout "$D/key.pem" -out "$D/cert.pem" -days 1 -subj "/CN=127.0.0.1" 2>/dev/null
+            -keyout "$D/key.pem" -out "$D/cert.pem" -days 1 -subj "/CN=127.0.0.1" -addext "subjectAltName=IP:127.0.0.1" 2>/dev/null
 
           cat > "$D/molly.conf" <<EOF
           Port = 1965
