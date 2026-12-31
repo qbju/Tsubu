@@ -215,8 +215,8 @@ public abstract class Net<D> implements X509TrustManager {
                 byte[] body = java.util.Arrays.copyOfRange(d, i + 2, d.length);
                 int sp = h.indexOf(' ');
                 String n = sp < 0 ? h : h.substring(0, sp);
-                if (n.equals("1")) { ask(h.substring(2), u, false, true); return null; }
-                if (n.equals("3")) return redirect(u, h.substring(2), redirs, fin);
+                if (sp > 0 && n.equals("1")) { ask(h.substring(2), u, false, true); return null; }
+                if (sp > 0 && n.equals("3")) return redirect(u, h.substring(2), redirs, fin);
                 if (n.equals("4")) return text("Guppy error: " + h.substring(Math.min(2, h.length())));
                 long q = Long.parseLong(n);
                 byte[] ack = (n + "\r\n").getBytes("UTF-8");
