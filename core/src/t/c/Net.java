@@ -269,12 +269,10 @@ public abstract class Net<D> implements X509TrustManager {
         int h = path.indexOf('#');
         if (h >= 0) path = path.substring(0, h);
         String host = hp;
-        byte[] up = null;
-        if (sch.equals("titan")) {
-            up = tdata;
-            tdata = null; // even if connecting fails, so another link can never send it
-            if (up == null) { titan(u); return null; }
-        }
+        // a Titan upload or a Spartan file: taken now, even if connecting fails, so another link can never send it
+        byte[] up = tdata;
+        tdata = null;
+        if (sch.equals("titan") && up == null) { titan(u); return null; }
         if (sch.equals("misfin")) return misfin(u);
         if (sch.equals("guppy")) return guppy(u, redirs, fin);
         int pk = P.indexOf(" " + sch + ":"), port = pk < 0 ? -1 : Integer.parseInt(P.substring(pk + sch.length() + 2, P.indexOf(' ', pk + 1)));
@@ -334,11 +332,11 @@ public abstract class Net<D> implements X509TrustManager {
             }
             if (sch.equals("spartan")) {
                 int q = path.indexOf('?');
-                byte[] data = q < 0 ? new byte[0] : dec(path.substring(q + 1)).getBytes("UTF-8");
+                byte[] data = up != null ? up : q < 0 ? new byte[0] : dec(path.substring(q + 1)).getBytes("UTF-8");
                 String p = q < 0 ? path : path.substring(0, q);
                 if (p.length() == 0) p = "/";
                 p = enc(dec(p)).replace("%2F", "/");
-                if (q < 0 && INP.containsKey(u)) { so.close(); ask(INP.get(u), u, false, true); return null; }
+                if (q < 0 && up == null && INP.containsKey(u)) { so.close(); ask(INP.get(u), u, false, true); return null; }
                 put(o, (host.indexOf(':') >= 0 ? "[" + host + "]" : IDN.toASCII(host)) + " " + p + " " + data.length);
                 o.write(data);
                 String hd = line(in);
@@ -348,7 +346,7 @@ public abstract class Net<D> implements X509TrustManager {
                 if (st == '3') { so.close(); return meta.startsWith("/") && !meta.startsWith("//") ? redirect(u, meta, redirs, fin) : nf("Other host", res(u, meta), u); }
                 if (st != '2') return text("Spartan " + hd);
                 byte[] sb = rd(so, in, meta, u, true);
-                if (sb.length == 0 && q < 0) { ask("Empty page. Send input?", u, false, true); return null; }
+                if (sb.length == 0 && q < 0 && up == null) { ask("Empty page. Send input?", u, false, true); return null; }
                 return body(sb, meta, u, true, fin, null);
             }
             if (sch.equals("nex")) {
@@ -464,15 +462,18 @@ public abstract class Net<D> implements X509TrustManager {
         if (u.startsWith("kepler:")) so = raw;
         else try { so = ssl(raw, host, port); } catch (Exception e) { return changed(e, u); }
         OutputStream o = so.getOutputStream();
+        // never send a #fragment or user@; Gemini requests are at most 1024 bytes
+        String r = u.replaceFirst("#.*", "").replaceFirst("^([a-z]+://)[^/?#@]*@", "$1");
+        if (!sc && r.getBytes("UTF-8").length > 1024) return text("Address longer than 1024 bytes");
         if (sc) {
             // ;lang= ;view= are hints for the client: strip them, put them first in the lists (kept across a redirect)
-            int q = u.indexOf('?');
-            String a = q < 0 ? u : u.substring(0, q), lg = a.replaceFirst(".*?;lang=([^;/]*).*|.*", "$1"), vw = a.replaceFirst(".*?;view=([^;/]*).*|.*", "$1");
+            int q = r.indexOf('?');
+            String a = q < 0 ? r : r.substring(0, q), lg = a.replaceFirst(".*?;lang=([^;/]*).*|.*", "$1"), vw = a.replaceFirst(".*?;view=([^;/]*).*|.*", "$1");
             if (redirs == 0 || lv == null) lv = "ja,en\t";
             if (vw.length() > 0) lv = lv.replaceFirst("\t", "\t" + dec(vw) + (lv.endsWith("\t") ? "" : ","));
             if (lg.length() > 0) lv = dec(lg) + "," + lv;
-            put(o, a.replaceAll(";[^/]*", "") + (q < 0 ? "" : u.substring(q)) + " " + lv);
-        } else put(o, kp ? u + " 0 ja,en" : u);
+            put(o, a.replaceAll(";[^/]*", "") + (q < 0 ? "" : r.substring(q)) + " " + lv);
+        } else put(o, kp ? r + " 0 ja,en" : r);
         if (up != null) o.write(up);
         o.flush();
         InputStream in = so.getInputStream();

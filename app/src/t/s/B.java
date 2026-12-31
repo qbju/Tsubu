@@ -83,6 +83,8 @@ abstract class B extends Activity {
     static synchronized java.security.KeyStore ks() throws Exception { if (KS == null) { KS = java.security.KeyStore.getInstance("AndroidKeyStore"); KS.load(null); } return KS; }
 
     byte[] pend;
+    /** the Spartan address a picked file goes to */
+    String pu;
     String mmsg;
     static final ThreadLocal<Object[]> TL = new ThreadLocal<>(), LV = new ThreadLocal<>();
     String fq = "";

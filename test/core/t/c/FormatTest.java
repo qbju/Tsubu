@@ -177,4 +177,34 @@ class FormatTest {
             assertEquals("my file.txt", f.next(), "the path is sent decoded");
         }
     }
+
+    // ---- Gemini-family requests ----
+    @Test void requestsCarryNoFragmentOrUserinfoAndStayUnder1025Bytes() throws Exception {
+        try (Fake f = Fake.tlsReply("a", "20 text/gemini\r\nok\n")) {
+            net.get("gemini://me@127.0.0.1:" + f.port + "/p?q#frag");
+            assertEquals(at("gemini", f, "/p?q"), f.next());
+            net.get("scroll://me@127.0.0.1:" + f.port + "/s#x");
+            assertEquals(at("scroll", f, "/s") + " ja,en\t", f.next());
+            StringBuilder q = new StringBuilder();
+            while (q.length() < 1100) q.append("x");
+            assertEquals("TEXT:Address longer than 1024 bytes", net.get(at("gemini", f, "/?" + q)));
+        }
+    }
+
+    @Test void spartanFileUpload() throws Exception {
+        final Fake[] f = new Fake[1];
+        final java.util.concurrent.BlockingQueue<byte[]> data = new java.util.concurrent.LinkedBlockingQueue<>();
+        try (Fake s = f[0] = Fake.tcp((so, in, o) -> {
+            String[] r = f[0].req(in).split(" ");
+            data.add(in.readNBytes(Integer.parseInt(r[2])));
+            send(o, "2 text/plain\r\ngot it\n");
+        })) {
+            Util.INP.put(at("spartan", s, "/up"), "Upload");
+            net.tdata = new byte[]{0, 1, 2, (byte) 255};
+            assertEquals("BODY[text/plain]:got it\n", net.get(at("spartan", s, "/up")), "a picked file is sent, not asked for");
+            assertEquals("127.0.0.1 /up 4", s.next());
+            assertArrayEquals(new byte[]{0, 1, 2, (byte) 255}, data.poll(5, java.util.concurrent.TimeUnit.SECONDS));
+            assertNull(net.tdata, "the file is sent once");
+        }
+    }
 }

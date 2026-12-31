@@ -960,7 +960,16 @@ public class Main extends Net<String> {
             else {
                 JTextArea ta = new JTextArea(spartan ? 6 : 3, 44);
                 ta.setLineWrap(true);
-                a = JOptionPane.showConfirmDialog(f, new Object[]{p, new JScrollPane(ta)}, "Input", JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE) == JOptionPane.OK_OPTION ? ta.getText() : null;
+                // Spartan can send a whole file as the data block
+                boolean sf = u.startsWith("spartan:");
+                int r = JOptionPane.showOptionDialog(f, new Object[]{p, new JScrollPane(ta)}, "Input", JOptionPane.DEFAULT_OPTION, JOptionPane.PLAIN_MESSAGE, null, sf ? new Object[]{"OK", "File\u2026", "Cancel"} : new Object[]{"OK", "Cancel"}, "OK");
+                if (sf && r == 1) {
+                    JFileChooser c = new JFileChooser();
+                    try { if (c.showOpenDialog(f) == JFileChooser.APPROVE_OPTION) { tdata = java.nio.file.Files.readAllBytes(c.getSelectedFile().toPath()); go(u.replaceFirst("\\?.*", "")); return; } } catch (Exception x) { }
+                    idle();
+                    return;
+                }
+                a = r == 0 ? ta.getText() : null;
             }
             if (a == null) { idle(); return; }
             int q = u.indexOf('?');

@@ -168,6 +168,7 @@ abstract class U extends R {
         if (rc != RESULT_OK || d == null || d.getData() == null) return;
         try {
             if (rq == 1) { OutputStream o = getContentResolver().openOutputStream(d.getData()); o.write(pend); o.close(); }
+            if (rq == 3) { InputStream i = getContentResolver().openInputStream(d.getData()); net.tdata = readAll(i); i.close(); go(pu); }
             if (rq == 2) { InputStream i = getContentResolver().openInputStream(d.getData()); final String pem = new String(readAll(i), "US-ASCII"); i.close(); importPem(pem); }
         } catch (Exception e) { tv.setText("Error: " + e); }
     }
@@ -355,7 +356,10 @@ abstract class U extends R {
         AlertDialog[] dl = {null};
         D ok = new D(this, 12, dl, cur, e, base, secret, spartan);
         e.setOnEditorActionListener(ok);
-        dl[0] = new AlertDialog.Builder(this).setMessage(prompt).setView(e).setPositiveButton("OK", ok).setNegativeButton("Cancel", null).create();
+        AlertDialog.Builder ab = new AlertDialog.Builder(this).setMessage(prompt).setView(e).setPositiveButton("OK", ok).setNegativeButton("Cancel", null);
+        // Spartan can send a whole file as the data block
+        if (base.startsWith("spartan:")) ab.setNeutralButton("File\u2026", new D(this, 14, base));
+        dl[0] = ab.create();
         dl[0].getWindow().setSoftInputMode(5);
         askDl = dl[0];
         dl[0].show();
@@ -480,6 +484,7 @@ abstract class U extends R {
                 return;
             }
             case 130: gformUi((String) a[0], (String) a[1]); return;
+            case 14: pu = ((String) a[0]).replaceFirst("\\?.*", ""); startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"), 3); return;
         }
         super.dlg(k, a, w);
     }
