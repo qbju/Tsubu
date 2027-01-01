@@ -93,7 +93,7 @@ public abstract class Net<D> implements X509TrustManager {
     }
 
     /** default ports; gemini, titan and scroll come first and the line protocols last (fetch uses the positions) */
-    static final String P = " gemini:1965 titan:1965 scroll:5699 gopher:70 spartan:300 nex:1900 finger:79 text:1961 kepler:2009 keplers:10009 dict:2628 nntp:119 news:119 nntps:563 snews:563 ";
+    static final String P = " gemini:1965 titan:1965 scroll:5699 gopher:70 spartan:300 nex:1900 finger:79 text:1961 kepler:2009 keplers:10009 mercury:1958 dict:2628 nntp:119 news:119 nntps:563 snews:563 ";
 
     // ---- TOFU: accept here, pin checked after the handshake ----
     public void checkClientTrusted(X509Certificate[] c, String a) { }
@@ -240,7 +240,7 @@ public abstract class Net<D> implements X509TrustManager {
         if (redirs >= 3) return text("Too many redirects");
         String base = from.startsWith("titan:") ? "gemini:" + from.substring(6).replaceFirst(";.*", "") : from;
         String nu = res(base, meta);
-        if (!nu.matches("(?i)(gemini|gopher|spartan|nex|finger|guppy|scroll|text|keplers?)://.*")) {
+        if (!nu.matches("(?i)(gemini|gopher|spartan|nex|finger|guppy|scroll|text|keplers?|mercury)://.*")) {
             boolean web = nu.matches("(?i)(https?://|mailto:).*");
             return gem("# Redirect not followed\n\n" + (web ? "=> " + nu + "\n" : nu + "\n"), from, false, null, null);
         }
@@ -282,9 +282,9 @@ public abstract class Net<D> implements X509TrustManager {
         if (host.startsWith("[")) host = host.substring(1, host.length() - 1);
         Socket so = open(host, port, 15000, 30000);
         try {
-            if (pk < 30 || sch.startsWith("kepler")) return gemini(so, host, port, u, redirs, fin, up);
+            if (pk < 30 || pk > 80 && pk < 120) return gemini(so, host, port, u, redirs, fin, up);
             if (pk > 100) { // dict, nntp, news, nntps, snews: their place in P
-                if (pk > 135) so = ssl(so, host, port);
+                if (pk > 148) so = ssl(so, host, port);
                 int qi = path.indexOf('?');
                 String pp = qi < 0 ? path : path.substring(0, qi), q = qi < 0 ? null : path.substring(qi + 1);
                 String base = sch + "://" + hp + "/";
@@ -472,7 +472,9 @@ public abstract class Net<D> implements X509TrustManager {
         // Kepler: Gemini plus "last_cached language" in the request and "length updated expires mime" on 2x; kepler:// is plain TCP
         boolean sc = u.startsWith("scroll:"), kp = u.startsWith("kepler");
         Socket so;
-        if (u.startsWith("kepler:")) so = raw;
+        // Mercury (solderpunk's sketch): Gemini without TLS; status may be one digit ("2 text/gemini")
+        boolean mc = u.startsWith("mercury:");
+        if (mc || u.startsWith("kepler:")) so = raw;
         else try { so = ssl(raw, host, port); } catch (Exception e) { return changed(e, u); }
         OutputStream o = so.getOutputStream();
         // never send a #fragment or user@; Gemini requests are at most 1024 bytes
@@ -492,7 +494,8 @@ public abstract class Net<D> implements X509TrustManager {
         InputStream in = so.getInputStream();
         String hd = line(in);
         char st = hd.length() > 0 ? hd.charAt(0) : '?';
-        String meta = hd.length() > 3 ? hd.substring(3).trim() : "";
+        String meta = mc ? hd.replaceFirst("^\\S*\\s*", "").trim() : hd.length() > 3 ? hd.substring(3).trim() : "";
+        if (mc && meta.length() == 0) meta = "text/gemini";
         if (st == '6' && key("id:" + host) == null) { so.close(); newId(host, u, meta); return null; }
         if (st == '1') { so.close(); ask(meta, u, hd.startsWith("11"), true); return null; }
         if (st == '3') {

@@ -118,6 +118,27 @@ class ProtocolTest {
         }
     }
 
+    @Test void mercuryPlainTcpOneOrTwoDigitStatus() throws Exception {
+        try (Fake f = Fake.reply("2 text/gemini\r\n=> /a A\nhi\n")) {
+            assertEquals("BODY[text/gemini]:=> /a A\nhi\n", net.get(at("mercury", f, "/")));
+            assertEquals(at("mercury", f, "/"), f.next());
+        }
+        try (Fake f = Fake.reply("20 text/plain\r\nok")) {
+            assertEquals("BODY[text/plain]:ok", net.get(at("mercury", f, "/x")));
+        }
+        try (Fake f = Fake.reply("2\r\nbare")) {
+            assertEquals("BODY[text/gemini]:bare", net.get(at("mercury", f, "/")));
+        }
+        final Fake[] r = new Fake[1];
+        try (Fake f = r[0] = Fake.tcp((so, in, o) -> send(o, r[0].req(in).endsWith("/old") ? "3 /new\r\n" : "2 text/gemini\r\nnew"))) {
+            net.get(at("mercury", f, "/old"));
+            assertEquals(at("mercury", f, "/new"), net.fin[0]);
+        }
+        try (Fake f = Fake.reply("5 gone\r\n")) {
+            assertTrue(net.get(at("mercury", f, "/")).contains("5 gone"));
+        }
+    }
+
     // ---- Spartan ----
     @Test void spartanPageDataAndRedirect() throws Exception {
         final Fake[] f = new Fake[1];
