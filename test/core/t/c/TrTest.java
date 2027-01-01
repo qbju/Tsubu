@@ -144,6 +144,28 @@ class TrTest {
         }
     }
 
+    @Test void translateGopherOnlyTouchesDisplayText() throws Exception {
+        HttpServer srv = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        srv.createContext("/t", ex -> {
+            String body = new String(ex.getRequestBody().readAllBytes(), "UTF-8");
+            StringBuilder out = new StringBuilder();
+            String[] lines = body.split("\n", -1);
+            for (int i = 0; i < lines.length; i++) { if (i > 0) out.append('\n'); out.append("[JA] ").append(lines[i]); }
+            byte[] resp = out.toString().getBytes("UTF-8");
+            ex.sendResponseHeaders(200, resp.length);
+            try (OutputStream os = ex.getResponseBody()) { os.write(resp); }
+        });
+        srv.start();
+        try {
+            Tr.Cfg cfg = new Tr.Cfg("http://127.0.0.1:" + srv.getAddress().getPort() + "/t", "", "{{text_raw}}", "", "ja", false);
+            String src = "i  Welcome \tfake\t(NULL)\t0\r\n1Docs\t/docs\texample.org\t70\r\ni\t\terror.host\t1\r\n.\r\n";
+            String exp = "i  [JA] Welcome \tfake\t(NULL)\t0\n1[JA] Docs\t/docs\texample.org\t70\ni\t\terror.host\t1\r\n.\r\n";
+            assertEquals(exp, Tr.translateGopher(src, cfg));
+        } finally {
+            srv.stop(0);
+        }
+    }
+
     @Test void busyServerIsRetriedThenReported() throws Exception {
         HttpServer srv = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
         final int[] n = {0};

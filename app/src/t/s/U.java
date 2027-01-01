@@ -83,7 +83,8 @@ abstract class U extends R {
         final T ta = cur;
         final byte[] raw = ta.raw;
         final String m = ta.mime == null ? "" : ta.mime.toLowerCase();
-        if (raw == null || !(m.length() == 0 || m.startsWith("text/"))) { new AlertDialog.Builder(this).setMessage("Nothing to translate on this page.").show(); return; }
+        final boolean gp = m.equals("application/gopher-menu"), nx = m.equals("text/x-nex-dir");
+        if (raw == null || !(gp || m.length() == 0 || m.startsWith("text/"))) { new AlertDialog.Builder(this).setMessage("Nothing to translate on this page.").show(); return; }
         final t.c.Tr.Cfg c = trc(false);
         final int g = ta.gen;
         pb.setVisibility(View.VISIBLE);
@@ -93,7 +94,9 @@ abstract class U extends R {
             try {
                 String s = new String(raw, "UTF-8");
                 boolean gm = m.length() == 0 || m.startsWith("text/gemini");
-                b = body((gm ? t.c.Tr.translateGem(s, c) : t.c.Tr.translate(s, c)).getBytes("UTF-8"), gm ? "text/gemini" : "text/plain", ta.url, false, new String[]{ta.url, null, null, null, null}, null);
+                if (gp) b = gophermenu(t.c.Tr.translateGopher(s, c));
+                else if (nx) b = nexdir(t.c.Tr.translateGem(s, c), ta.url);
+                else b = body((gm ? t.c.Tr.translateGem(s, c) : t.c.Tr.translate(s, c)).getBytes("UTF-8"), gm ? "text/gemini" : "text/plain", ta.url, false, new String[]{ta.url, null, null, null, null}, null);
             } catch (Exception e) { err = "Translation failed: " + e.getMessage(); }
             final String er = err;
             final CharSequence bb = b;

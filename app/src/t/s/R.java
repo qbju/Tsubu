@@ -186,12 +186,15 @@ abstract class R extends N {
         }
     }
 
-    void fit(SpannableStringBuilder sb, int st) {
+    void fit(SpannableStringBuilder sb, int st) { fit(sb, st, 0); }
+
+    /** lo: smallest scale; menus/dirs pass 0.85 so a wide line wraps instead of shrinking the whole page */
+    void fit(SpannableStringBuilder sb, int st, float lo) {
         ansi(sb, st);
         int m = 0, c = 0;
         for (int i = st; i < sb.length(); i++) { if (sb.charAt(i) == '\n') c = 0; else if (++c > m) m = c; }
         float f = 0.96f * tw / (Math.min(Math.max(m, 30), 90) * mcw);
-        f = Math.max(f, Math.min(0.9f, 0.45f + (sp.getInt("fs", 16) - 16) * 0.05f));
+        f = Math.max(Math.max(f, lo), Math.min(0.9f, 0.45f + (sp.getInt("fs", 16) - 16) * 0.05f));
         span(sb, new TypefaceSpan("monospace"), st);
         span(sb, new RelativeSizeSpan(Math.min(0.9f, f)), st);
     }
@@ -280,6 +283,7 @@ abstract class R extends N {
     }
 
     CharSequence gophermenu(String s) {
+        try { TL.set(new Object[]{s.getBytes("UTF-8"), "application/gopher-menu"}); } catch (Exception e) { }
         SpannableStringBuilder sb = new SpannableStringBuilder();
         for (String l : s.split("\n")) {
             String[] g = gopher(l);
@@ -291,11 +295,12 @@ abstract class R extends N {
             }
             sb.append('\n');
         }
-        fit(sb, 0);
+        fit(sb, 0, 0.85f);
         return sb;
     }
 
     CharSequence nexdir(String s, String base) {
+        try { TL.set(new Object[]{s.getBytes("UTF-8"), "text/x-nex-dir"}); } catch (Exception e) { }
         SpannableStringBuilder sb = new SpannableStringBuilder();
         for (String l : s.split("\n", -1)) {
             if (l.endsWith("\r")) l = l.substring(0, l.length() - 1);
@@ -306,7 +311,7 @@ abstract class R extends N {
             } else sb.append(l);
             sb.append('\n');
         }
-        fit(sb, 0);
+        fit(sb, 0, 0.85f);
         return sb;
     }
 }

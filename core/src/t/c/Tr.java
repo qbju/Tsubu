@@ -245,4 +245,36 @@ public final class Tr {
         }
         return res.toString();
     }
+
+    /** Gopher menu: only the display text of each line goes out; type, selector, host and port stay as they are */
+    public static String translateGopher(String menu, Cfg cfg) throws Exception {
+        String[] lines = menu.split("\n", -1);
+        String[] texts = new String[lines.length], rest = new String[lines.length];
+        ArrayList<Integer> idx = new ArrayList<>();
+        for (int i = 0; i < lines.length; i++) {
+            String l = lines[i].endsWith("\r") ? lines[i].substring(0, lines[i].length() - 1) : lines[i];
+            if (l.length() < 2 || l.equals(".")) continue;
+            int tab = l.indexOf('\t');
+            String d = tab < 0 ? l.substring(1) : l.substring(1, tab);
+            int a = 0, z = d.length();
+            while (a < z && d.charAt(a) == ' ') a++;
+            while (z > a && d.charAt(z - 1) == ' ') z--;
+            if (a == z) continue;
+            rest[i] = l.charAt(0) + d.substring(0, a) + "\u0000" + d.substring(z) + (tab < 0 ? "" : l.substring(tab));
+            texts[i] = d.substring(a, z);
+            idx.add(i);
+        }
+        for (int st = 0; st < idx.size(); ) {
+            int e = st, len = 0;
+            while (e < idx.size() && (e == st || len + 1 + texts[idx.get(e)].length() <= 4000)) len += 1 + texts[idx.get(e++)].length();
+            batch(texts, idx, st, e, cfg);
+            st = e;
+        }
+        StringBuilder res = new StringBuilder(menu.length() + 64);
+        for (int i = 0; i < lines.length; i++) {
+            if (i > 0) res.append('\n');
+            res.append(rest[i] == null ? lines[i] : rest[i].replace("\u0000", texts[i].replace("\t", " ").replace("\n", " ")));
+        }
+        return res.toString();
+    }
 }
