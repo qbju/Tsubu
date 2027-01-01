@@ -33,3 +33,4 @@
 | 2027-01-01 | 0.45 (vc45) | 47611 | v0.45: translator stops tripping 429 |
 | 2027-01-01 | 0.46 (vc46) | 47757 | v0.46: Scroll fixes (user patch) |
 | 2027-01-01 | 0.47 (vc47) | 48016 | v0.47: Gemtext Style line; tsubu+ allows http translators (127.0.0.1) |
+| 2027-01-01 | 0.48 (vc48) | 48077 | v0.48: Gopher menus/Nex dirs no longer shrink to tiny text; tsubu+ can translate them |
