@@ -166,6 +166,31 @@ class TrTest {
         }
     }
 
+    @Test void translateGemReportsProgressPerBatch() throws Exception {
+        HttpServer srv = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        srv.createContext("/t", ex -> {
+            String body = new String(ex.getRequestBody().readAllBytes(), "UTF-8");
+            byte[] resp = body.toUpperCase().getBytes("UTF-8");
+            ex.sendResponseHeaders(200, resp.length);
+            try (OutputStream os = ex.getResponseBody()) { os.write(resp); }
+        });
+        srv.start();
+        try {
+            Tr.Cfg cfg = new Tr.Cfg("http://127.0.0.1:" + srv.getAddress().getPort() + "/t", "", "{{text_raw}}", "", "ja", false);
+            StringBuilder src = new StringBuilder();
+            for (int i = 0; i < 60; i++) src.append(i > 0 ? "\n" : "").append("line number ").append(i).append(" with some words in it ok");
+            java.util.List<String> seen = new java.util.ArrayList<>();
+            String out = Tr.translateGem(src.toString(), cfg, seen::add);
+            assertTrue(seen.size() >= 1);
+            assertTrue(seen.get(0).startsWith("LINE NUMBER 0"));
+            assertTrue(seen.get(0).endsWith("line number 59 with some words in it ok"));
+            assertEquals(src.toString().toUpperCase(), out);
+            assertEquals(src.toString().toUpperCase(), Tr.translateLines(src.toString(), cfg, null));
+        } finally {
+            srv.stop(0);
+        }
+    }
+
     @Test void busyServerIsRetriedThenReported() throws Exception {
         HttpServer srv = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
         final int[] n = {0};

@@ -197,7 +197,7 @@ public final class Tr {
     }
 
     /** Translate gemtext while leaving ``` code blocks and => link targets untouched. */
-    public static String translateGem(String gmi, Cfg cfg) throws Exception {
+    public static String translateGem(String gmi, Cfg cfg, P p) throws Exception {
         String[] lines = gmi.split("\n", -1);
         String[] prefixes = new String[lines.length];
         String[] texts = new String[lines.length];
@@ -231,23 +231,51 @@ public final class Tr {
         }
         // lines go out joined by '\n' in batches of up to ~4000 chars; a batch that comes back with another
         // number of lines is split in half and sent again (not line by line, which runs into rate limits)
+        return run(lines, prefixes, null, texts, idx, cfg, p);
+    }
+
+    /** Plain text, line by line (blank lines kept), so it can show progress like gemtext */
+    public static String translateLines(String txt, Cfg cfg, P p) throws Exception {
+        String[] lines = txt.split("\n", -1), pre = new String[lines.length], texts = new String[lines.length];
+        ArrayList<Integer> idx = new ArrayList<>();
+        for (int i = 0; i < lines.length; i++) {
+            pre[i] = "";
+            if (lines[i].trim().isEmpty()) pre[i] = lines[i]; else { texts[i] = lines[i]; idx.add(i); }
+        }
+        return run(lines, pre, null, texts, idx, cfg, p);
+    }
+
+    /** Called after each batch with the whole page: lines done so far translated, the rest as they were. */
+    public interface P { void on(String page) throws Exception; }
+
+    public static String translateGem(String gmi, Cfg cfg) throws Exception { return translateGem(gmi, cfg, null); }
+
+    public static String translateGopher(String menu, Cfg cfg) throws Exception { return translateGopher(menu, cfg, null); }
+
+    /** the first batch is small (~600 chars) so the top of the page comes back fast; later ones up to ~4000 */
+    static String run(String[] lines, String[] pre, String[] rest, String[] texts, List<Integer> idx, Cfg cfg, P p) throws Exception {
         for (int st = 0; st < idx.size(); ) {
-            int e = st, len = 0;
-            while (e < idx.size() && (e == st || len + 1 + texts[idx.get(e)].length() <= 4000)) len += 1 + texts[idx.get(e++)].length();
+            int e = st, len = 0, max = st == 0 ? 600 : 4000;
+            while (e < idx.size() && (e == st || len + 1 + texts[idx.get(e)].length() <= max)) len += 1 + texts[idx.get(e++)].length();
             batch(texts, idx, st, e, cfg);
             st = e;
+            if (p != null && st < idx.size()) p.on(join(lines, pre, rest, texts));
         }
-        StringBuilder res = new StringBuilder(gmi.length() + 64);
+        return join(lines, pre, rest, texts);
+    }
+
+    static String join(String[] lines, String[] pre, String[] rest, String[] texts) {
+        StringBuilder res = new StringBuilder();
         for (int i = 0; i < lines.length; i++) {
             if (i > 0) res.append('\n');
-            res.append(prefixes[i]);
-            if (texts[i] != null) res.append(texts[i]);
+            if (rest != null) res.append(rest[i] == null ? lines[i] : rest[i].replace("\u0000", texts[i].replace("\t", " ").replace("\n", " ")));
+            else { res.append(pre[i]); if (texts[i] != null) res.append(texts[i]); }
         }
         return res.toString();
     }
 
     /** Gopher menu: only the display text of each line goes out; type, selector, host and port stay as they are */
-    public static String translateGopher(String menu, Cfg cfg) throws Exception {
+    public static String translateGopher(String menu, Cfg cfg, P p) throws Exception {
         String[] lines = menu.split("\n", -1);
         String[] texts = new String[lines.length], rest = new String[lines.length];
         ArrayList<Integer> idx = new ArrayList<>();
@@ -264,17 +292,6 @@ public final class Tr {
             texts[i] = d.substring(a, z);
             idx.add(i);
         }
-        for (int st = 0; st < idx.size(); ) {
-            int e = st, len = 0;
-            while (e < idx.size() && (e == st || len + 1 + texts[idx.get(e)].length() <= 4000)) len += 1 + texts[idx.get(e++)].length();
-            batch(texts, idx, st, e, cfg);
-            st = e;
-        }
-        StringBuilder res = new StringBuilder(menu.length() + 64);
-        for (int i = 0; i < lines.length; i++) {
-            if (i > 0) res.append('\n');
-            res.append(rest[i] == null ? lines[i] : rest[i].replace("\u0000", texts[i].replace("\t", " ").replace("\n", " ")));
-        }
-        return res.toString();
+        return run(lines, null, rest, texts, idx, cfg, p);
     }
 }

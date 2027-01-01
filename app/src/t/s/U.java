@@ -78,6 +78,23 @@ abstract class U extends R {
         return c;
     }
 
+    CharSequence rn(String s, boolean gp, boolean nx, boolean gm, T ta) throws Exception {
+        return gp ? gophermenu(s) : nx ? nexdir(s, ta.url) : body(s.getBytes("UTF-8"), gm ? "text/gemini" : "text/plain", ta.url, false, new String[]{ta.url, null, null, null, null}, null);
+    }
+
+    /** show a (partly) translated page in place, keeping the scroll position; busy: more batches to come */
+    void put(final int g, final T ta, final CharSequence b, final boolean busy) {
+        runOnUiThread(new Runnable() { public void run() {
+            if (!busy) pb.setVisibility(View.INVISIBLE);
+            if (g != ta.gen || b == null) return;
+            if (ta == cur) ta.y = sv.getScrollY();
+            int l = ta.lim;
+            ta.body = b;
+            ta.lim = l;
+            if (ta == cur) { show(ta); if (busy) pb.setVisibility(View.VISIBLE); }
+        } });
+    }
+
     /** tsubu+: translate this page through the configured service (sends the page's text there) and show it in place */
     void tr() {
         final T ta = cur;
@@ -93,21 +110,14 @@ abstract class U extends R {
             CharSequence b = null;
             try {
                 String s = new String(raw, "UTF-8");
-                boolean gm = m.length() == 0 || m.startsWith("text/gemini");
-                if (gp) b = gophermenu(t.c.Tr.translateGopher(s, c));
-                else if (nx) b = nexdir(t.c.Tr.translateGem(s, c), ta.url);
-                else b = body((gm ? t.c.Tr.translateGem(s, c) : t.c.Tr.translate(s, c)).getBytes("UTF-8"), gm ? "text/gemini" : "text/plain", ta.url, false, new String[]{ta.url, null, null, null, null}, null);
+                final boolean gm = m.length() == 0 || m.startsWith("text/gemini");
+                t.c.Tr.P p = new t.c.Tr.P() { public void on(String pg) throws Exception { if (g != ta.gen) throw new InterruptedException(); put(g, ta, rn(pg, gp, nx, gm, ta), true); } };
+                b = rn(gp ? t.c.Tr.translateGopher(s, c, p) : gm || nx ? t.c.Tr.translateGem(s, c, p) : t.c.Tr.translateLines(s, c, p), gp, nx, gm, ta);
             } catch (Exception e) { err = "Translation failed: " + e.getMessage(); }
             final String er = err;
-            final CharSequence bb = b;
-            runOnUiThread(new Runnable() { public void run() {
-                pb.setVisibility(View.INVISIBLE);
-                if (er != null) { new AlertDialog.Builder(U.this).setMessage(er).show(); return; }
-                if (g != ta.gen) return;
-                ta.body = bb;
-                ta.lim = 0;
-                if (ta == cur) show(ta);
-            } });
+            if (er != null && g == ta.gen) runOnUiThread(new Runnable() { public void run() { pb.setVisibility(View.INVISIBLE); new AlertDialog.Builder(U.this).setMessage(er).show(); } });
+            else if (er == null) put(g, ta, b, false);
+            else put(g, ta, null, false);
         } }.start();
     }
 
