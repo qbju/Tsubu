@@ -163,6 +163,19 @@ public final class Util {
         return null;
     }
 
+    /** Gemtext Style line (Evdog 2026-12-31): {page without it, the line}, or null. The last line, "~" and no whitespace, outside preformatted text. */
+    public static String[] sline(String t) {
+        int e = t.length();
+        if (t.endsWith("\n")) e--;
+        if (e > 0 && t.charAt(e - 1) == '\r') e--;
+        int s = t.lastIndexOf('\n', e - 1) + 1;
+        String l = t.substring(s, e), b = t.substring(0, s);
+        if (e <= s || l.charAt(0) != '~' || l.matches(".*\\s.*")) return null;
+        boolean pre = false;
+        for (String x : b.split("\n")) if (x.startsWith("```")) pre = !pre;
+        return pre ? null : new String[]{b, l};
+    }
+
     public static java.util.HashMap<String, String> pst(String s) {
         java.util.HashMap<String, String> g = new java.util.HashMap<>();
         for (String l : s.split("\n")) {

@@ -228,7 +228,7 @@ public abstract class Net<D> implements X509TrustManager {
             if (first < 0 || eof < 0) return text("Guppy: timed out");
             ByteArrayOutputStream o = new ByteArrayOutputStream();
             for (long q = first; q < eof; q++) { byte[] b = ch.get(q); if (b == null) return text("Guppy: incomplete page (packets lost), reload to retry"); o.write(b, 0, b.length); }
-            return body(o.toByteArray(), mime, u, false, fin, null);
+            return bd(o.toByteArray(), mime, u, false, fin, null);
         } finally { ds.close(); }
     }
 
@@ -347,7 +347,7 @@ public abstract class Net<D> implements X509TrustManager {
                 if (st != '2') return text("Spartan " + hd);
                 byte[] sb = rd(so, in, meta, u, true);
                 if (sb.length == 0 && q < 0 && up == null) { ask("Empty page. Send input?", u, false, true); return null; }
-                return body(sb, meta, u, true, fin, null);
+                return bd(sb, meta, u, true, fin, null);
             }
             if (sch.equals("nex")) {
                 String p = path.startsWith("/") ? path.substring(1) : path;
@@ -357,7 +357,7 @@ public abstract class Net<D> implements X509TrustManager {
                 String x = p.substring(p.lastIndexOf('/') + 1), m = x.indexOf('.') < 0 ? "text/plain" : x.matches(".*\\.(gmi|gemini)") ? "text/gemini" : URLConnection.guessContentTypeFromName(x);
                 if (m == null) m = "application/octet-stream";
                 byte[] nb = rd(so, in, dir ? null : m, u, false);
-                return dir ? nexdir(new String(nb, "UTF-8"), u) : body(nb, m, u, false, fin, null);
+                return dir ? nexdir(new String(nb, "UTF-8"), u) : bd(nb, m, u, false, fin, null);
             }
             // finger
             String user = dec(path.startsWith("/") ? path.substring(1) : path);
@@ -390,6 +390,19 @@ public abstract class Net<D> implements X509TrustManager {
         } catch (Exception e) { }
         SC.put(u, c);
         return c;
+    }
+
+    static boolean gmi(String m) { return m != null && (m.length() == 0 || low(m).startsWith("text/gemini")); }
+
+    /** body() with a gemtext Style line taken off the page; it styles the page unless Gemstyle is off */
+    D bd(byte[] b, String mime, String u, boolean sp, String[] fin, HashMap<String, String> gs) throws Exception {
+        String[] s;
+        if (gmi(mime) && (s = sline(new String(b, "UTF-8"))) != null) {
+            b = s[0].getBytes("UTF-8");
+            gs = gsOn() ? pst(s[1].replace(";", "\n~")) : null;
+        }
+        if (gs != null && fin != null) { fin[2] = gs.get(night() ? "dark-back-color" : "light-back-color"); fin[3] = gs.get("line-spacing"); }
+        return body(b, mime, u, sp, fin, gs);
     }
 
     /** the Gemstyle that applies to page u, or null */
@@ -447,7 +460,7 @@ public abstract class Net<D> implements X509TrustManager {
             byte[] b = rd(so, in, low(meta).startsWith("text/gemini") ? meta : null, u, false);
             // only "=>" lines mean anything, the same as a nex directory
             if (meta.length() == 0 || low(meta).startsWith("text/plain")) return nexdir(new String(b, "UTF-8"), u);
-            return body(b, meta, u, false, fin, null);
+            return bd(b, meta, u, false, fin, null);
         } finally { so.close(); }
     }
 
@@ -515,9 +528,8 @@ public abstract class Net<D> implements X509TrustManager {
         byte[] b = rd(so, in, meta.length() == 0 ? "text/gemini" : meta, u, sc);
         so.close();
         boolean[] net = {styleNow(), false};
-        HashMap<String, String> gs = meta.toLowerCase().startsWith("text/gemini") || meta.length() == 0 ? gemstyle(u, meta, net, b) : null;
+        HashMap<String, String> gs = gmi(meta) && sline(new String(b, "UTF-8")) == null ? gemstyle(u, meta, net, b) : null;
         if (net[1]) fin[4] = meta;
-        if (gs != null) { fin[2] = gs.get(night() ? "dark-back-color" : "light-back-color"); fin[3] = gs.get("line-spacing"); }
-        return body(b, meta, u, sc, fin, gs);
+        return bd(b, meta, u, sc, fin, gs);
     }
 }

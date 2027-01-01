@@ -11,7 +11,7 @@ PY=${PY:-python3}
 rm -rf $O; mkdir -p $O/c $O/dex $O/gen/t/c
 # the variant: Usenet only in tsubu+, and its schemes only in its manifest
 N=${PLUS:+true}; printf 'package t.c;\npublic final class V { private V() { }\n    public static final boolean NEWS = %s;\n    public static final boolean TR = %s;\n}\n' ${N:-false} ${N:-false} > $O/gen/t/c/V.java
-if [ -n "$PLUS" ]; then sed 's/package="io.github.qbju.tsubu"/package="io.github.qbju.tsubu.plus"/; s/android:label="tsubu"/android:label="tsubu+"/' AndroidManifest.xml
+if [ -n "$PLUS" ]; then sed 's/package="io.github.qbju.tsubu"/package="io.github.qbju.tsubu.plus"/; s/android:label="tsubu"/android:label="tsubu+"/; s/android:allowBackup="false"/& android:usesCleartextTraffic="true"/' AndroidManifest.xml
 else sed 's#<data android:scheme="nntp"/><data android:scheme="news"/><data android:scheme="nntps"/>##' AndroidManifest.xml; fi > $O/m.xml
 $BT/aapt2 compile --dir res -o $O/res.zip
 $BT/aapt2 link -I $AJ --manifest $O/m.xml -o $O/base.apk $O/res.zip --no-version-vectors --no-compile-sdk-metadata
