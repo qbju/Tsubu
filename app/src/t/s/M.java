@@ -120,6 +120,7 @@ public class M extends U implements TextView.OnEditorActionListener, View.OnAppl
         lp.setMargins(4 * dp, 0, 4 * dp, 0);
         row.addView(bar, lp);
         st = nb("☆", row);
+        tag(nb("⋯", row), "@menu");
         LinearLayout.LayoutParams rp = new LinearLayout.LayoutParams(-1, -2);
         rp.setMargins(4 * dp, 6 * dp, 4 * dp, 4 * dp);
         l.addView(row, rp);
@@ -345,13 +346,6 @@ public class M extends U implements TextView.OnEditorActionListener, View.OnAppl
         p.setPadding(12 * dp, 4 * dp, 12 * dp, 4 * dp);
         tag(p, "@new");
         add(p);
-        TextView g = new TextView(this);
-        g.setText("⋯");
-        g.setTextSize(15);
-        g.setTextColor(ac);
-        g.setPadding(8 * dp, 4 * dp, 12 * dp, 4 * dp);
-        tag(g, "@menu");
-        add(g);
     }
 
     // ---- lists in prefs: lines "url<TAB>title" ----
