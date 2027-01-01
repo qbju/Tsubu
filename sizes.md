@@ -31,3 +31,4 @@
 | 2026-12-31 | 0.43 (vc43) | 47632 | v0.43: Guppy status lines 1 and 3 need their space (user patch); Edge case, Old and Util tests |
 | 2027-01-01 | 0.44 (vc44) | 47609 | v0.44: tsubu+ translates pages (menu Translate page; Settings > Translation: Google, DeepL, LibreTranslate or your own template) |
 | 2027-01-01 | 0.45 (vc45) | 47611 | v0.45: translator stops tripping 429 |
+| 2027-01-01 | 0.46 (vc46) | 47757 | v0.46: Scroll fixes (user patch) |
