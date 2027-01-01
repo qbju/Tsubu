@@ -36,3 +36,4 @@
 | 2027-01-01 | 0.48 (vc48) | 48077 | v0.48: Gopher menus/Nex dirs no longer shrink to tiny text; tsubu+ can translate them |
 | 2027-01-02 | 0.49 (vc49) | 48077 | v0.49: tsubu+ shows translated parts as each batch finishes (small first batch) |
 | 2027-01-02 | 0.50 (vc50) | 48224 | v0.50: mercury:// (Gemini without TLS, port 1958, 1- or 2-digit status) |
+| 2027-01-02 | 0.51 (vc51) | 48177 | v0.51: ⋯ menu button sits next to the bookmark star |
