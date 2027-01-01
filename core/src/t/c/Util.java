@@ -279,7 +279,11 @@ public final class Util {
             }
             if (code) { if (l.equals("```")) code = false; else if (l.startsWith("```")) l = Z + l; }
             else if (l.startsWith("```")) code = true;
-            else if (l.matches("\\\\[*#>=`-].*")) l = Z + l.substring(1);
+            else if (l.matches("\\\\(\\*|#|>|=[>:]|```|---).*")) {
+                // an escaped marker is literal; inline markup still works in the rest of the line
+                String e = l.substring(1).replaceFirst("(?s)^(\\*+|#+:?|>+|=[>:][<>]?|```|---).*", "$1");
+                l = Z + e + inl(l.substring(1 + e.length()));
+            }
             else if (l.startsWith("#:")) l = Z + "\uE002" + l.substring(2).trim() + "\uE002";
             else if (l.startsWith("#")) l = l.replaceFirst("^(#{1,3})#*\\s*", "$1 ");
             else if (l.trim().equals("---")) l = Z + "\u2014\u2014\u2014";
@@ -295,7 +299,7 @@ public final class Util {
                 String url = k[0], lab = k[1];
                 if (lab.length() == 0) lab = url;
                 byte[] b;
-                if (pk == null || url.matches("[a-z][a-z0-9+.-]*:.*|\\.\\.?/.*")) l = l.substring(0, 2) + " " + res(u, url) + " " + lab;
+                if (pk == null || url.startsWith("#") || url.matches("[a-z][a-z0-9+.-]*:.*|\\.\\.?/.*")) l = l.substring(0, 2) + " " + res(u, url) + " " + lab;
                 else if (url.matches("[^/\\\\]+") && (b = pk.get(url)) != null && isImg(url)) { PKG.put(u + "#" + url, b); l = "\uE004" + u + "#" + url + " " + lab; }
                 else l = Z + "\u25a1 " + lab + " (" + url + ")";
             } else if (!menu) l = inl(l);

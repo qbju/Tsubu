@@ -53,6 +53,15 @@ class FormatTest {
         assertEquals("plain " + I + "e" + I, l[19]);
     }
 
+    @Test void escapedLinesKeepInlineMarkup() {
+        String g = Util.stext("\\* a *b* c\n\\```js", "scroll://h/d", null, false);
+        assertEquals("\u200B* a \uE001b\uE001 c\n\u200B```js\n", g);
+    }
+    @Test void hashLinksInScrolldocAreLinks() {
+        String g = Util.stext("=> #3.2 Section", "scroll://h/d", new java.util.HashMap<>(), false);
+        assertEquals("=> scroll://h/d#3.2 Section\n", g);
+    }
+
     // ---- Scrollmenu ----
     @Test void scrollmenuFields() {
         String m = "junk before the title\n# Menu\nAbout it.\n\n=: search/ Search\n## G\nGroup text\n:: \"Issues\" string | \"TPB\" number\n=> c/sw/ Star \\| Wars | 3 || 2026-01-14T00:00:00Z | Fri 2027-01-22 9:00 AM JST (UTC+09:00) | en(.pdf, text/gemini), es\nThe first.\n## H\n=> plain Plain | Wed 2026-12-16 5:43 PM JST (UTC+09:00) | | en(text/gemini)\n";
@@ -150,6 +159,28 @@ class FormatTest {
             assertTrue(net.get(at("scroll", s, "/far")).contains("Other host"));
             assertTrue(net.get(at("scroll", s, "/chain")).contains("2nd hop"));
             assertTrue(net.get(at("scroll", s, "/scheme")).startsWith("GEM:# Redirect not followed\n\nOther protocol"), "another scheme waits for a tap");
+        }
+    }
+
+    @Test void scrollFirstBodyLineIsKept() throws Exception {
+        for (String body : new String[]{"print(x)\nrest\n", "f(a, b)\n", "\nafter a blank line\n"}) {
+            try (Fake f = Fake.tlsReply("a", "20 text/gemini\r\n\r\n\r\n\r\n" + body)) {
+                assertEquals("BODY[text/gemini]:" + body, net.get(at("scroll", f, "/p")));
+            }
+        }
+        try (Fake f = Fake.tlsReply("a", "20 text/gemini\r\n\r\n\r\n\r\nen(text/gemini, .pdf), es\r\nhello\n")) {
+            assertEquals("BODY[text/gemini]:hello\n", net.get(at("scroll", f, "/v")), "a LanguageViews line is still skipped");
+        }
+    }
+
+    @Test void scrollRedirectWithQuery() throws Exception {
+        final Fake[] f = new Fake[1];
+        try (Fake s = f[0] = Fake.tls("a", (so, in, o) -> {
+            String r = f[0].req(in);
+            send(o, r.contains("/self?a ") ? "30 /self?a\r\n" : r.contains("/q?a ") ? "30 /q\r\n" : "20 text/gemini\r\n\r\n\r\n\r\nok\n");
+        })) {
+            assertTrue(net.get(at("scroll", s, "/self?a")).contains("Loop"), "same URI, query included");
+            assertEquals("BODY[text/gemini]:ok\n", net.get(at("scroll", s, "/q?a")), "dropping the query gives another URI");
         }
     }
 

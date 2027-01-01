@@ -486,7 +486,7 @@ public abstract class Net<D> implements X509TrustManager {
             so.close();
             if (sc) {
                 // Scroll: one hop, same host, never the same address, query dropped; another scheme only if the user taps it
-                String nu = res(u, meta).replaceFirst("\\?.*", ""), why = redirs > 0 ? "2nd hop" : !host(nu).equalsIgnoreCase(host) ? "Other host" : nu.replaceAll(";[^/]*", "").equals(u.replaceAll(";[^/]*", "")) ? "Loop" : null;
+                String to = res(u, meta), nu = to.replaceFirst("\\?.*", ""), cur = u.replaceAll(";[^/?#]*|#.*", ""), why = redirs > 0 ? "2nd hop" : !host(nu).equalsIgnoreCase(host) ? "Other host" : to.replaceAll(";[^/?#]*|#.*", "").equals(cur) || nu.replaceAll(";[^/?#]*|#.*", "").equals(cur) ? "Loop" : null;
                 if (why == null && !nu.startsWith("scroll:")) why = "Other protocol";
                 if (why != null) return nf(why, nu, u);
                 meta = nu;
@@ -500,8 +500,9 @@ public abstract class Net<D> implements X509TrustManager {
             in = new BufferedInputStream(in);
             in.mark(1 << 23);
             String f = line(in).trim();
-            if (!(f.length() == 0 || f.matches("[A-Za-z][\\w-]*\\(.*"))) in.reset();
             String m = low(meta);
+            boolean blank = f.length() == 0 && (m.startsWith("text/scroll") || m.indexOf("scrolldoc") >= 0);
+            if (!(blank || f.matches("[a-z]{2,3}(-[A-Za-z0-9]+)*\\((\\.|[a-z]+/)[^()]*\\)(\\s*,.*)?"))) in.reset();
             if (m.startsWith("text/scroll") || m.indexOf("scrolldoc") >= 0) {
                 byte[] b = readAll(in);
                 String t = new String(b, "UTF-8");
