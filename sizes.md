@@ -32,3 +32,4 @@
 | 2027-01-01 | 0.44 (vc44) | 47609 | v0.44: tsubu+ translates pages (menu Translate page; Settings > Translation: Google, DeepL, LibreTranslate or your own template) |
 | 2027-01-01 | 0.45 (vc45) | 47611 | v0.45: translator stops tripping 429 |
 | 2027-01-01 | 0.46 (vc46) | 47757 | v0.46: Scroll fixes (user patch) |
+| 2027-01-01 | 0.47 (vc47) | 48016 | v0.47: Gemtext Style line; tsubu+ allows http translators (127.0.0.1) |
