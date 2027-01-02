@@ -51,6 +51,10 @@ Web, `mailto:` and `tel:` links open in your usual apps.
 - **Identities**: when a capsule asks for a certificate, tsubu offers to create one for that site. You can also import a PEM file.
 - **Safety**: tsubu remembers each server's certificate the first time and warns you if it changes.
 
+## Feedback
+
+Bugs, questions and patches: open an Issue or PR on [GitHub](https://github.com/qbju/Tsubu), or write to the mailing list [~qbju/tsubu@lists.sr.ht](https://lists.sr.ht/~qbju/tsubu).
+
 ## License
 
 MIT. Building it yourself: see [DEVELOPING.md](DEVELOPING.md).

@@ -51,6 +51,10 @@ Web、`mailto:`、`tel:` のリンクはいつものアプリで開きます。
 - **アイデンティティ**: 証明書を求めるカプセルでは、そのサイト用のものをその場で作れます。PEM ファイルの取り込みも可。
 - **安全**: サーバーの証明書を最初に見たときに覚えて、変わったら警告します。
 
+## フィードバック
+
+バグ報告・質問・パッチは [GitHub](https://github.com/qbju/Tsubu) の Issue/PR か、メーリングリスト [~qbju/tsubu@lists.sr.ht](https://lists.sr.ht/~qbju/tsubu) へどうぞ。
+
 ## ライセンス
 
 MIT。自分でビルドするなら [DEVELOPING.md](DEVELOPING.md)（英語）へ。

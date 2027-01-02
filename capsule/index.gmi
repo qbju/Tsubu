@@ -32,4 +32,6 @@ A whole smolnet browser in one grain of rice: {KB} KB on Android (v{V}, goal: un
 
 => https://github.com/qbju/Tsubu GitHub (MIT)
 => https://git.sr.ht/~qbju/Tsubu sr.ht ミラー / mirror
+=> https://github.com/qbju/Tsubu/issues Issue/PR (GitHub)
+=> mailto:~qbju/tsubu@lists.sr.ht メーリングリスト / mailing list
 => https://tsubu.surge.sh Web版の紹介ページ / web page
